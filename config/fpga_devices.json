@@ -1,0 +1,108 @@
+{
+    "ECP5": {
+        "manufacturer": "Lattice Semiconductor",
+        "display_name": "Lattice ECP5",
+        "toolchain": {
+            "synthesis": "synth_ecp5",
+            "implementation": "nextpnr-ecp5",
+            "bitstream": "ecppack",
+            "constraint_extension": ".lpf",
+            "bitstream_extension": ".bit",
+            "configuration_extension": ".config"
+        },
+        "devices": {
+            "LFE5U-12F": {
+                "device_flag": "--12k",
+                "dsp_supported": true,
+                "bram_supported": true,
+                "validated": false
+            },
+            "LFE5U-25F": {
+                "device_flag": "--25k",
+                "dsp_supported": true,
+                "bram_supported": true,
+                "validated": false
+            },
+            "LFE5U-45F": {
+                "device_flag": "--45k",
+                "dsp_supported": true,
+                "bram_supported": true,
+                "validated": false
+            },
+            "LFE5U-85F": {
+                "device_flag": "--85k",
+                "dsp_supported": true,
+                "bram_supported": true,
+                "validated": false
+            }
+        }
+    },
+    "iCE40": {
+        "manufacturer": "Lattice Semiconductor",
+        "display_name": "Lattice iCE40",
+        "toolchain": {
+            "synthesis": "synth_ice40",
+            "implementation": "nextpnr-ice40",
+            "bitstream": "icepack",
+            "constraint_extension": ".pcf",
+            "bitstream_extension": ".bin",
+            "configuration_extension": ".asc"
+        },
+        "devices": {
+            "LP384": {
+                "device_flag": "--lp384",
+                "dsp_supported": false,
+                "bram_supported": false,
+                "validated": false
+            },
+            "LP1K": {
+                "device_flag": "--lp1k",
+                "dsp_supported": false,
+                "bram_supported": true,
+                "validated": false
+            },
+            "LP4K": {
+                "device_flag": "--lp4k",
+                "dsp_supported": false,
+                "bram_supported": true,
+                "validated": false
+            },
+            "LP8K": {
+                "device_flag": "--lp8k",
+                "dsp_supported": false,
+                "bram_supported": true,
+                "validated": false
+            },
+            "HX1K": {
+                "device_flag": "--hx1k",
+                "dsp_supported": false,
+                "bram_supported": true,
+                "validated": false
+            },
+            "HX4K": {
+                "device_flag": "--hx4k",
+                "dsp_supported": false,
+                "bram_supported": true,
+                "validated": false
+            },
+            "HX8K": {
+                "device_flag": "--hx8k",
+                "dsp_supported": false,
+                "bram_supported": true,
+                "validated": false
+            },
+            "UP3K": {
+                "device_flag": "--up3k",
+                "dsp_supported": true,
+                "bram_supported": true,
+                "validated": false
+            },
+            "UP5K": {
+                "device_flag": "--up5k",
+                "dsp_supported": true,
+                "bram_supported": true,
+                "validated": false
+            }
+        }
+    }
+}
