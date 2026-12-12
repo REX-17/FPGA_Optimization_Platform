@@ -35,18 +35,22 @@ def generate_netlist(rtl_files, top_module=None):
 
     for file in rtl_files:
 
-        file_path = Path(file).as_posix()
+        file = Path(file)
+        file_path = file.as_posix()
 
         if file.suffix.lower() == ".sv":
+
             commands.append(
                 f'read_verilog -sv "{file_path}"'
             )
+
         else:
+
             commands.append(
                 f'read_verilog "{file_path}"'
             )
 
-            hierarchy_command = (
+    hierarchy_command = (
         f"hierarchy -check -top {top_module}"
         if top_module
         else "hierarchy -check -auto-top"
@@ -65,7 +69,6 @@ def generate_netlist(rtl_files, top_module=None):
 
     print("\nExecuting Yosys...")
 
-    # Remove any previous netlist to avoid stale results
     netlist_path.unlink(missing_ok=True)
 
     result = run_tool(
@@ -82,18 +85,23 @@ def generate_netlist(rtl_files, top_module=None):
     )
 
     if result.returncode != 0:
+
         raise RuntimeError(
             f"Yosys execution failed. Check {log_path}"
         )
 
     if not netlist_path.is_file():
-        raise RuntimeError("Netlist was not generated.")
+
+        raise RuntimeError(
+            "Netlist was not generated."
+        )
 
     print("Yosys execution successful.")
     print(f"Netlist generated: {netlist_path}")
     print(f"Log saved: {log_path}")
 
     return netlist_path
+
 
 def synthesize_rtl(rtl_files, top_module=None):
 
@@ -107,7 +115,8 @@ def synthesize_rtl(rtl_files, top_module=None):
 
     for file in rtl_files:
 
-        file_path = Path(file).as_posix()
+        file = Path(file)
+        file_path = file.as_posix()
 
         if file.suffix.lower() == ".sv":
 

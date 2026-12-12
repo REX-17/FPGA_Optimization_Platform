@@ -134,7 +134,7 @@ def evaluate_resource_constraints(
 
             evaluate(
                 "DSP",
-                "SB_MAC16"
+                "ICESTORM_DSP"
             )
 
         if "BRAM" in limits:
