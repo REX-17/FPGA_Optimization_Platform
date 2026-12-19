@@ -1,4 +1,5 @@
 import json
+from copy import deepcopy
 import subprocess
 import sys
 from pathlib import Path
@@ -338,7 +339,13 @@ def run_verification_stage(module, pointer_name, report_name, session):
     return report, result.returncode
 
 
-def main():
+def main(execution_inputs=None, progress_callback=None):
+
+    def notify(stage):
+        if progress_callback is not None:
+            progress_callback(stage)
+
+    gui_mode = execution_inputs is not None
 
     print("=" * 60)
 
@@ -347,6 +354,7 @@ def main():
     print("=" * 60)
 
     current_stage = "Initialisation"
+    notify(current_stage)
 
     optimization_status = "NOT_STARTED"
     optimization_report = None
@@ -378,6 +386,7 @@ def main():
         # ==========================================
 
         current_stage = "Output preparation"
+        notify(current_stage)
 
         LATEST_STAGE2_REPORT.unlink(missing_ok=True)
 
@@ -396,20 +405,27 @@ def main():
         print("=" * 60)
 
         current_stage = "Yosys connectivity"
+        notify(current_stage)
 
         check_yosys()
 
         # RTL input
 
         current_stage = "RTL input validation"
+        notify(current_stage)
 
-        rtl_files = get_rtl_files()
+        rtl_files = (
+            [Path(file).resolve() for file in execution_inputs["rtl_files"]]
+            if gui_mode else get_rtl_files()
+        )
 
-        rtl_top_module = get_top_module()
+        rtl_top_module = (execution_inputs["top_module"]
+                          if gui_mode else get_top_module())
 
         # Intermediate netlist generation
 
         current_stage = "RTL netlist generation"
+        notify(current_stage)
 
         netlist_path = generate_netlist(
 
@@ -421,6 +437,7 @@ def main():
         # Netlist analysis
 
         current_stage = "Netlist analysis"
+        notify(current_stage)
 
         analysis = analyze_netlist(
             netlist_path
@@ -443,6 +460,7 @@ def main():
             current_stage = (
                 f"Hardware path analysis: {module_name}"
             )
+            notify(current_stage)
 
             path_data = extract_paths(
                 module_data
@@ -455,6 +473,7 @@ def main():
             current_stage = (
                 f"Logic depth analysis: {module_name}"
             )
+            notify(current_stage)
 
             depth_results = analyze_depth(
                 path_data
@@ -467,6 +486,7 @@ def main():
             current_stage = (
                 f"Fanout analysis: {module_name}"
             )
+            notify(current_stage)
 
             fanout_results = analyze_fanout(
                 module_data
@@ -479,6 +499,7 @@ def main():
             current_stage = (
                 f"Clock domain analysis: {module_name}"
             )
+            notify(current_stage)
 
             clock_results = analyze_clock_domains(
                 module_data
@@ -504,18 +525,25 @@ def main():
         # ==========================================
 
         current_stage = "Testbench input validation"
+        notify(current_stage)
 
-        testbench = get_testbench()
+        testbench = (
+            Path(execution_inputs["testbench"]).resolve()
+            if gui_mode and execution_inputs["run_functional_verification"]
+            else None if gui_mode else get_testbench()
+        )
 
         if testbench is not None:
 
             current_stage = "Icarus Verilog connectivity"
+            notify(current_stage)
 
             check_iverilog()
 
-            tb_top_module = input(
-                "Enter testbench module name: "
-            ).strip()
+            tb_top_module = (
+                execution_inputs["testbench_top_module"] if gui_mode
+                else input("Enter testbench module name: ").strip()
+            )
 
             if not tb_top_module:
 
@@ -524,6 +552,7 @@ def main():
                 )
 
             current_stage = "Functional simulation"
+            notify(current_stage)
 
             simulation_results = run_simulation(
 
@@ -539,6 +568,7 @@ def main():
             )
 
             current_stage = "Functional verification"
+            notify(current_stage)
 
             if simulation_results[
                 "verification_status"
@@ -566,6 +596,7 @@ def main():
         # ==========================================
 
         current_stage = "Generic logic synthesis"
+        notify(current_stage)
 
         synthesized_path = synthesize_rtl(
 
@@ -575,6 +606,7 @@ def main():
         )
 
         current_stage = "Synthesized netlist analysis"
+        notify(current_stage)
 
         synthesis_results = analyze_synthesized_netlist(
             synthesized_path
@@ -599,6 +631,7 @@ def main():
         # Consolidated Stage 1 report
 
         current_stage = "Stage 1 report generation"
+        notify(current_stage)
 
         generate_report(
 
@@ -628,6 +661,7 @@ def main():
         current_stage = (
             "FPGA implementation top module validation"
         )
+        notify(current_stage)
 
         if resolved_top_module is None:
 
@@ -641,6 +675,7 @@ def main():
         # ==========================================
 
         current_stage = "RTL parameter detection"
+        notify(current_stage)
 
         parameter_results = detect_parameters(
 
@@ -662,8 +697,10 @@ def main():
         # ==========================================
 
         current_stage = "FPGA configuration input"
+        notify(current_stage)
 
-        fpga_configuration = get_fpga_configuration()
+        fpga_configuration = (deepcopy(execution_inputs["fpga_configuration"])
+                              if gui_mode else get_fpga_configuration())
 
         fpga_configuration["design"] = {
 
@@ -682,6 +719,7 @@ def main():
         # ==========================================
 
         current_stage = "RTL parameter validation"
+        notify(current_stage)
 
         parameters = fpga_configuration[
             "rtl_parameters"
@@ -773,12 +811,14 @@ def main():
         # Display and preserve configuration
 
         current_stage = "FPGA configuration summary"
+        notify(current_stage)
 
         print_configuration(
             fpga_configuration
         )
 
         current_stage = "FPGA configuration storage"
+        notify(current_stage)
 
         save_configuration(
             fpga_configuration
@@ -793,6 +833,7 @@ def main():
         # ==========================================
 
         current_stage = "FPGA-specific synthesis"
+        notify(current_stage)
 
         fpga_synthesis_results = run_fpga_synthesis(
             fpga_configuration
@@ -809,6 +850,7 @@ def main():
         current_stage = (
             "FPGA packing, placement and routing"
         )
+        notify(current_stage)
 
         fpga_implementation_results = (
             run_fpga_implementation(
@@ -826,6 +868,7 @@ def main():
         current_stage = (
             "Baseline implementation preservation"
         )
+        notify(current_stage)
 
         baseline_report = preserve_baseline(
 
@@ -888,6 +931,7 @@ def main():
         # ==========================================
 
         current_stage = "Exploration confirmation"
+        notify(current_stage)
 
         exploration_session = {
 
@@ -916,9 +960,8 @@ def main():
         )
 
         exploration_enabled = (
-            get_exploration_confirmation(
-                fpga_configuration
-            )
+            execution_inputs["run_design_exploration"] if gui_mode
+            else get_exploration_confirmation(fpga_configuration)
         )
 
         exploration_session[
@@ -947,6 +990,7 @@ def main():
             current_stage = (
                 "Candidate configuration generation"
             )
+            notify(current_stage)
 
             candidate_report = generate_candidates(
 
@@ -972,6 +1016,7 @@ def main():
             # ======================================
 
             current_stage = "Exploration planning"
+            notify(current_stage)
 
             exploration_plan = create_exploration_plan(
                 candidate_report
@@ -992,6 +1037,7 @@ def main():
             current_stage = (
                 "Automated candidate implementation"
             )
+            notify(current_stage)
 
             exploration_execution = execute_exploration(
                 exploration_plan
@@ -1075,6 +1121,7 @@ def main():
             current_stage = (
                 "Candidate management and comparison"
             )
+            notify(current_stage)
 
             exploration_management = manage_candidates(
                 exploration_execution
@@ -1091,6 +1138,7 @@ def main():
             current_stage = (
                 "Consolidated exploration reporting"
             )
+            notify(current_stage)
 
             consolidated_exploration = (
                 generate_exploration_report(
@@ -1190,6 +1238,7 @@ def main():
                 ("2.9.7 Optimisation reporting", "optimization_report")
             ]
             for current_stage, module_name in stages:
+                notify(current_stage)
                 print("\n" + "=" * 60)
                 print(current_stage)
                 # Execute the same module entry point tested individually.
@@ -1199,6 +1248,7 @@ def main():
                 )
 
             current_stage = "Optimisation report validation"
+            notify(current_stage)
             pointer_path = OUTPUT_DIR / "exploration" / "latest_optimization_report.json"
             with pointer_path.open(encoding="utf-8") as file:
                 pointer = json.load(file)
@@ -1238,6 +1288,7 @@ def main():
             ]
             for module, pointer, filename, status_key, expected in stages:
                 current_stage = module
+                notify(current_stage)
                 stage_report, code = run_verification_stage(module, pointer, filename, exploration_session)
                 if stage_report.get("reimplementation_status") == "WORKSPACE_RESTORATION_FAILED":
                     raise RuntimeError("Reimplementation workspace restoration failed.")
@@ -1249,10 +1300,12 @@ def main():
                     break
 
             current_stage = "Final configuration acceptance"
+            notify(current_stage)
             acceptance, _ = run_verification_stage(
                 "verification.final_acceptance", "latest_final_acceptance.json",
                 "final_acceptance_report.json", exploration_session)
             current_stage = "Consolidated verification reporting"
+            notify(current_stage)
             final_verification, code = run_verification_stage(
                 "verification.verification_report", "latest_verification.json",
                 "consolidated_verification_report.json", exploration_session)
@@ -1302,12 +1355,14 @@ def main():
         # ==========================================
 
         current_stage = "Consolidated Stage 2 reporting"
+        notify(current_stage)
 
         stage2_report = generate_stage2_report()
         print_stage2_report(stage2_report)
         stage2_report_path = save_stage2_report(stage2_report)
 
         current_stage = "Pipeline summary"
+        notify(current_stage)
 
         print("\n" + "=" * 60)
 

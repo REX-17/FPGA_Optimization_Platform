@@ -4,3 +4,11 @@ outputs/
 .venv/
 venv/
 .env
+.env.local
+.env.*.local
+
+# Generated run artifacts and temporary files
+*.log
+*.tmp
+*.vcd
+.pytest_cache/

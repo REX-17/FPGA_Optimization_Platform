@@ -515,8 +515,10 @@ def recommend_group(
         if (
             baseline is not None
             and group["contains_baseline"]
-            and baseline["eligibility_classification"]
-            == "PROVISIONALLY_ELIGIBLE"
+           and baseline["eligibility_classification"] in (
+                "ELIGIBLE",
+            "PROVISIONALLY_ELIGIBLE"
+            )
             and baseline["preliminary_ranking_allowed"] is True
             and baseline["functional_verification_status"] != "FAIL"
             and baseline["rank"] is None

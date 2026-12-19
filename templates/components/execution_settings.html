@@ -1,0 +1,94 @@
+<div class="execution-options">
+
+    <label class="execution-option">
+
+        <input type="checkbox"
+               id="run-functional-verification"
+               disabled>
+
+        <div>
+
+            <strong>Run Functional Verification</strong>
+
+            <p>
+                Simulate the RTL design using the
+                selected testbench.
+            </p>
+
+            <span id="verification-availability"
+                  class="field-description">
+
+                Select a testbench to enable verification.
+
+            </span>
+
+        </div>
+
+    </label>
+
+
+    <label class="execution-option">
+
+        <input type="checkbox"
+               id="run-design-exploration"
+               checked>
+
+        <div>
+
+            <strong>Explore Better Configurations</strong>
+
+            <p>
+                Evaluate alternative hardware configurations
+                and identify suitable performance and
+                resource utilization trade-offs.
+            </p>
+
+        </div>
+
+    </label>
+
+</div>
+
+
+<div class="configuration-note field-spacing">
+
+    <strong>Automatically Generated Outputs</strong>
+
+    <ul class="execution-output-list">
+
+        <li>RTL structural analysis</li>
+
+        <li>Timing and resource utilization reports</li>
+
+        <li>Hardware architecture visualizations</li>
+
+        <li>Simulation waveforms, when available</li>
+
+        <li>Optimization results, when enabled</li>
+
+        <li>Downloadable reports and eligible artifacts</li>
+
+    </ul>
+
+</div>
+
+
+<div class="settings-actions">
+
+    <a href="{{ url_for('gui.configuration_guide') }}"
+       target="_blank"
+       rel="noopener noreferrer"
+       class="secondary-button">
+
+        Need help choosing?
+
+    </a>
+
+</div>
+
+
+<div id="execution-validation-message"
+     class="validation-message"
+     role="status"
+     hidden>
+</div>

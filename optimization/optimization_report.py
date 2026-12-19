@@ -512,8 +512,10 @@ def validate_report_consistency(reports):
             baseline = eligibility["BASELINE"]
 
             if (
-                baseline["eligibility_classification"]
-                == "PROVISIONALLY_ELIGIBLE"
+                baseline["eligibility_classification"] in (
+                    "ELIGIBLE",
+                    "PROVISIONALLY_ELIGIBLE"
+                )
                 and baseline["requirement_status"] == "PASS"
                 and baseline["timing_status"] == "PASS"
                 and baseline["resource_status"] == "PASS"

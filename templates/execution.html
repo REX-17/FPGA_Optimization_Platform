@@ -1,0 +1,577 @@
+{% extends "base.html" %}
+
+{% block title %}
+Run Progress | FPGA Optimization Platform
+{% endblock %}
+
+{% block content %}
+
+<div class="execution-page"
+     id="execution-page"
+     data-run-id="{{ run_id }}"
+     data-status-url="{{ url_for('gui.run_status', run_id=run_id) }}"
+     data-logs-url="{{ url_for('gui.run_logs', run_id=run_id) }}">
+
+    <!-- PAGE HEADER -->
+
+    <div class="execution-page-heading">
+
+        <div>
+
+            <h1>Run Progress</h1>
+
+            <p>
+                Monitor FPGA analysis, optimization,
+                verification and finalization.
+            </p>
+
+        </div>
+
+        <a href="/"
+           class="execution-navigation-button">
+
+            Back to Workspace
+
+        </a>
+
+    </div>
+
+
+    <!-- CONNECTION WARNING -->
+
+    <div id="execution-connection-warning"
+         class="execution-warning"
+         role="status"
+         hidden>
+
+        Unable to retrieve live updates.
+        Reconnecting automatically...
+
+    </div>
+
+
+    <!-- MAIN PROGRESS PANEL -->
+
+    <section class="panel execution-progress-panel">
+
+        <div class="panel-heading">
+
+            <div>
+
+                <h2>Execution Status</h2>
+
+                <p>Overall pipeline progress</p>
+
+            </div>
+
+            <span id="execution-status"
+                  class="execution-status-badge"
+                  data-status="{{ session.status }}">
+
+                {{ session.status }}
+
+            </span>
+
+        </div>
+
+        <div class="panel-body">
+
+            <div class="execution-progress-heading">
+
+                <span>Overall Progress</span>
+
+                <strong id="execution-progress-percent">
+
+                    {{ session.progress_percent }}%
+
+                </strong>
+
+            </div>
+
+            <progress
+                id="execution-progress-bar"
+                class="execution-progress-track"
+                value="{{ session.progress_percent }}"
+                max="100"
+                aria-label="Overall execution progress">
+
+                {{ session.progress_percent }}%
+
+            </progress>
+
+            <div class="execution-current-stage">
+
+                <span>Current Processing Stage</span>
+
+                <strong id="execution-current-stage">
+
+                    {{ session.current_stage
+                       | replace("_", " ")
+                       | title }}
+
+                </strong>
+
+                <p id="execution-message"
+                   role="status">
+
+                    {{ session.message }}
+
+                </p>
+
+            </div>
+
+        </div>
+
+    </section>
+
+
+    <!-- EXECUTION INFORMATION -->
+
+    <section class="panel">
+
+        <div class="panel-heading">
+
+            <h2>Run Information</h2>
+
+        </div>
+
+        <div class="panel-body">
+
+            <div class="execution-information-grid">
+
+                <div class="execution-information-item">
+
+                    <span>Run ID</span>
+
+                    <strong id="execution-run-id">
+                        {{ run_id }}
+                    </strong>
+
+                </div>
+
+                <div class="execution-information-item">
+
+                    <span>Created At</span>
+
+                    <strong id="execution-created-at">
+                        {{ session.created_at or "—" }}
+                    </strong>
+
+                </div>
+
+                <div class="execution-information-item">
+
+                    <span>Started At</span>
+
+                    <strong id="execution-started-at">
+                        {{ session.started_at or "Not started" }}
+                    </strong>
+
+                </div>
+
+                <div class="execution-information-item">
+
+                    <span>Elapsed Time</span>
+
+                    <strong id="execution-elapsed-time">
+                        00:00:00
+                    </strong>
+
+                </div>
+
+                <div class="execution-information-item">
+
+                    <span>Last Updated</span>
+
+                    <strong id="execution-updated-at">
+                        {{ session.updated_at or "—" }}
+                    </strong>
+
+                </div>
+
+                <div class="execution-information-item">
+
+                    <span>Finished At</span>
+
+                    <strong id="execution-finished-at">
+                        {{ session.finished_at or "—" }}
+                    </strong>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </section>
+
+
+    <!-- PIPELINE STAGES -->
+
+    <section class="panel">
+
+        <div class="panel-heading">
+
+            <h2>Pipeline Stages</h2>
+
+        </div>
+
+        <div class="panel-body">
+
+            <div class="execution-stage-list">
+
+                <div class="execution-stage-item"
+                     data-stage-id="preparation"
+                     data-state="pending">
+
+                    <span class="execution-stage-number">1</span>
+
+                    <div class="execution-stage-description">
+
+                        <strong>Run Preparation</strong>
+
+                        <span>
+                            Input validation and isolated workspace setup
+                        </span>
+
+                    </div>
+
+                    <span class="execution-stage-state">
+                        Pending
+                    </span>
+
+                </div>
+
+
+                <div class="execution-stage-item"
+                     data-stage-id="analysis"
+                     data-state="pending">
+
+                    <span class="execution-stage-number">2</span>
+
+                    <div class="execution-stage-description">
+
+                        <strong>RTL Analysis and FPGA Optimization</strong>
+
+                        <span>
+                            Structural analysis, synthesis, implementation,
+                            exploration and verification
+                        </span>
+
+                    </div>
+
+                    <span class="execution-stage-state">
+                        Pending
+                    </span>
+
+                </div>
+
+
+                <div class="execution-stage-item"
+                     data-stage-id="handover"
+                     data-state="pending">
+
+                    <span class="execution-stage-number">3</span>
+
+                    <div class="execution-stage-description">
+
+                        <strong>Configuration Handover</strong>
+
+                        <span>
+                            Final configuration and artifact validation
+                        </span>
+
+                    </div>
+
+                    <span class="execution-stage-state">
+                        Pending
+                    </span>
+
+                </div>
+
+
+                <div class="execution-stage-item"
+                     data-stage-id="deployment"
+                     data-state="pending">
+
+                    <span class="execution-stage-number">4</span>
+
+                    <div class="execution-stage-description">
+
+                        <strong>Deployment Assessment</strong>
+
+                        <span>
+                            Eligibility and implementation checks
+                        </span>
+
+                    </div>
+
+                    <span class="execution-stage-state">
+                        Pending
+                    </span>
+
+                </div>
+
+
+                <div class="execution-stage-item"
+                     data-stage-id="bitstream"
+                     data-state="pending">
+
+                    <span class="execution-stage-number">5</span>
+
+                    <div class="execution-stage-description">
+
+                        <strong>Bitstream Processing</strong>
+
+                        <span>
+                            Bitstream generation when eligible
+                        </span>
+
+                    </div>
+
+                    <span class="execution-stage-state">
+                        Pending
+                    </span>
+
+                </div>
+
+
+                <div class="execution-stage-item"
+                     data-stage-id="report"
+                     data-state="pending">
+
+                    <span class="execution-stage-number">6</span>
+
+                    <div class="execution-stage-description">
+
+                        <strong>Final Report Generation</strong>
+
+                        <span>
+                            Consolidated design and performance report
+                        </span>
+
+                    </div>
+
+                    <span class="execution-stage-state">
+                        Pending
+                    </span>
+
+                </div>
+
+
+                <div class="execution-stage-item"
+                     data-stage-id="exports"
+                     data-state="pending">
+
+                    <span class="execution-stage-number">7</span>
+
+                    <div class="execution-stage-description">
+
+                        <strong>Artifact Exports</strong>
+
+                        <span>
+                            Report files and downloadable packages
+                        </span>
+
+                    </div>
+
+                    <span class="execution-stage-state">
+                        Pending
+                    </span>
+
+                </div>
+
+
+                <div class="execution-stage-item"
+                     data-stage-id="visualization"
+                     data-state="pending">
+
+                    <span class="execution-stage-number">8</span>
+
+                    <div class="execution-stage-description">
+
+                        <strong>Visualization Generation</strong>
+
+                        <span>
+                            Architecture, performance and waveform views
+                        </span>
+
+                    </div>
+
+                    <span class="execution-stage-state">
+                        Pending
+                    </span>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </section>
+
+
+    <!-- LIVE EXECUTION LOGS -->
+
+    <section class="panel">
+
+        <div class="panel-heading execution-log-heading">
+
+            <div>
+
+                <h2>Execution Logs</h2>
+
+                <p>Live backend processing output</p>
+
+            </div>
+
+            <div class="execution-log-controls">
+
+                <label class="execution-checkbox-label">
+
+                    <input type="checkbox"
+                           id="execution-auto-scroll"
+                           checked>
+
+                    Auto-scroll
+
+                </label>
+
+                <button type="button"
+                        id="execution-copy-logs"
+                        class="execution-navigation-button"
+                        disabled>
+
+                    Copy Logs
+
+                </button>
+
+            </div>
+
+        </div>
+
+        <div class="panel-body">
+
+            <div class="execution-terminal">
+
+                <div class="execution-terminal-header">
+
+                    <span>Backend Terminal</span>
+
+                    <span id="execution-log-status">
+                        Waiting for logs
+                    </span>
+
+                </div>
+
+                <pre id="execution-log-output"
+                     class="execution-log-output"
+                     tabindex="0">Waiting for execution output...</pre>
+
+            </div>
+
+            <p class="execution-log-note"
+               id="execution-log-note">
+
+                The latest execution log lines will appear here.
+
+            </p>
+
+        </div>
+
+    </section>
+
+
+    <!-- EXECUTION FAILURE -->
+
+    <section id="execution-error-panel"
+             class="execution-error-panel"
+             role="alert"
+             {% if session.status != "FAILED" %}hidden{% endif %}>
+
+        <h2>Execution Failed</h2>
+
+        <p id="execution-error-message">
+
+            {{ session.error or "An execution error occurred." }}
+
+        </p>
+
+        <p>
+
+            Review the execution logs and return to the
+            workspace to correct the configuration.
+
+        </p>
+
+        <a href="/"
+           class="execution-navigation-button">
+
+            Return to Workspace
+
+        </a>
+
+    </section>
+
+
+    <!-- EXECUTION COMPLETION -->
+
+    <section id="execution-completion-panel"
+             class="execution-completion-panel"
+             {% if session.status != "COMPLETED" %}hidden{% endif %}>
+
+        <h2>Execution Completed</h2>
+
+        <p>
+
+            FPGA analysis and finalization have finished.
+
+            Generated results and artifacts are stored
+            in the run-specific output directory.
+
+        </p>
+
+        <button type="button"
+                id="execution-view-results"
+                class="execution-navigation-button"
+                disabled>
+
+            View Results
+
+        </button>
+
+        <button type="button"
+                id="execution-view-downloads"
+                class="execution-navigation-button"
+                disabled>
+
+            View Downloads
+
+        </button>
+
+    </section>
+
+
+    <!-- SAFETY NOTICE -->
+
+    <div class="execution-safety-notice">
+
+        Completion of the analysis pipeline does not
+        establish hardware deployment readiness.
+        Bitstream generation remains subject to
+        eligibility checks.
+
+    </div>
+
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+
+<script
+    src="{{ url_for('static', filename='js/execution.js') }}"
+    defer>
+</script>
+
+{% endblock %}

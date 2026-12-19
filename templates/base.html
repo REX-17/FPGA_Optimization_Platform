@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>
+        {% block title %}
+        FPGA Optimization Platform
+        {% endblock %}
+    </title>
+
+    <!-- Apply saved theme before page rendering -->
+
+    <script src="{{ url_for('static', filename='js/theme.js') }}">
+    </script>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='css/style.css') }}">
+
+    {% block head %}{% endblock %}
+
+</head>
+
+<body>
+
+    <header class="main-header">
+
+        <div class="header-container">
+
+            <a href="{{ url_for('gui.workspace') }}"
+               class="brand">
+
+                <div class="brand-icon">
+
+                    <svg viewBox="0 0 24 24"
+                         fill="none"
+                         stroke="currentColor"
+                         stroke-width="1.5">
+
+                        <rect x="5" y="5"
+                              width="14" height="14"
+                              rx="2"/>
+
+                        <rect x="9" y="9"
+                              width="6" height="6"
+                              rx="1"/>
+
+                        <path d="M9 2v3 M15 2v3
+                                 M9 19v3 M15 19v3
+                                 M2 9h3 M2 15h3
+                                 M19 9h3 M19 15h3"/>
+
+                    </svg>
+
+                </div>
+
+                <div class="brand-text">
+
+                    <span class="brand-title">
+                        FPGA Optimization Platform
+                    </span>
+
+                    <span class="brand-subtitle">
+                        Intelligent Design Analysis &amp; Optimization
+                    </span>
+
+                </div>
+
+            </a>
+
+
+            <!-- Header Actions -->
+
+            <div class="header-actions">
+
+                <!-- Light / Dark Mode Toggle -->
+
+                <button type="button"
+                        id="theme-toggle"
+                        class="theme-toggle"
+                        aria-label="Switch to dark mode"
+                        aria-pressed="false"
+                        title="Switch to dark mode">
+
+                    <!-- Moon Icon -->
+
+                    <svg class="theme-icon-moon"
+                         xmlns="http://www.w3.org/2000/svg"
+                         width="20"
+                         height="20"
+                         viewBox="0 0 24 24"
+                         fill="none"
+                         stroke="currentColor"
+                         stroke-width="1.8"
+                         stroke-linecap="round"
+                         stroke-linejoin="round"
+                         aria-hidden="true">
+
+                        <path d="M20.9 13.35A9 9 0 0 1 10.65 3.1
+                                 9 9 0 1 0 20.9 13.35Z"/>
+
+                    </svg>
+
+
+                    <!-- Sun Icon -->
+
+                    <svg class="theme-icon-sun"
+                         xmlns="http://www.w3.org/2000/svg"
+                         width="20"
+                         height="20"
+                         viewBox="0 0 24 24"
+                         fill="none"
+                         stroke="currentColor"
+                         stroke-width="1.8"
+                         stroke-linecap="round"
+                         stroke-linejoin="round"
+                         aria-hidden="true">
+
+                        <circle cx="12" cy="12" r="4"/>
+
+                        <path d="M12 2v2
+                                 M12 20v2
+                                 M4.93 4.93l1.42 1.42
+                                 M17.65 17.65l1.42 1.42
+                                 M2 12h2
+                                 M20 12h2
+                                 M4.93 19.07l1.42-1.42
+                                 M17.65 6.35l1.42-1.42"/>
+
+                    </svg>
+
+                </button>
+
+
+                <!-- Configuration Guide -->
+
+                <a href="{{ url_for('gui.configuration_guide') }}"
+                   class="secondary-button"
+                   target="_blank"
+                   rel="noopener noreferrer">
+
+                    Configuration Guide
+
+                </a>
+
+            </div>
+
+        </div>
+
+    </header>
+
+
+    <!-- Main Navigation -->
+
+    <nav class="main-navigation"
+         aria-label="Main navigation">
+
+        <div class="navigation-container">
+
+            <a href="{{ url_for('gui.workspace') }}"
+               class="nav-link
+               {% if active_page == 'workspace' %}
+               active
+               {% endif %}">
+
+                Workspace
+
+            </a>
+
+            <span class="nav-link disabled"
+                  aria-disabled="true">
+
+                Run Progress
+
+            </span>
+
+            <span class="nav-link disabled"
+                  aria-disabled="true">
+
+                Results
+
+            </span>
+
+            <span class="nav-link disabled"
+                  aria-disabled="true">
+
+                Downloads
+
+            </span>
+
+        </div>
+
+    </nav>
+
+
+    <!-- Page Content -->
+
+    <main class="main-content">
+
+        {% block content %}{% endblock %}
+
+    </main>
+
+
+    <!-- Footer -->
+
+    <footer class="main-footer">
+
+        <div class="footer-container">
+
+            <span>
+                Intelligent FPGA Design Analysis
+                &amp; Optimization Platform
+            </span>
+
+            <span>
+                Local Engineering Workspace
+                &middot; ECP5 &amp; iCE40
+            </span>
+
+        </div>
+
+    </footer>
+
+
+    <!-- Page-Specific Scripts -->
+
+    {% block scripts %}{% endblock %}
+
+</body>
+
+</html>

@@ -1,0 +1,220 @@
+<div class="configuration-subsection">
+
+    <h3>Device Configuration</h3>
+
+    <div class="form-grid field-spacing">
+
+        <div class="form-group">
+
+            <label for="fpga-package">
+                FPGA Package
+            </label>
+
+            <input type="text"
+                   id="fpga-package"
+                   class="form-control"
+                   placeholder="Tool default">
+
+            <span class="field-description">
+                Leave empty to use the implementation
+                tool's default package.
+            </span>
+
+        </div>
+
+        <div id="speed-grade-group"
+             class="form-group"
+             hidden>
+
+            <label for="speed-grade">
+                Speed Grade
+            </label>
+
+            <select id="speed-grade"
+                    class="form-control"
+                    disabled>
+
+                <option value="">Tool default</option>
+                <option value="6">6</option>
+                <option value="7">7</option>
+                <option value="8">8</option>
+
+            </select>
+
+            <span class="field-description">
+                ECP5 device timing classification.
+            </span>
+
+        </div>
+
+    </div>
+
+</div>
+
+
+<div class="configuration-subsection">
+
+    <h3>Synthesis and Resource Mapping</h3>
+
+    <div class="form-grid field-spacing">
+
+        <div class="form-group">
+
+            <label for="dsp-mapping">
+                DSP Mapping
+            </label>
+
+            <select id="dsp-mapping"
+                    class="form-control"
+                    disabled>
+
+                <option value="Auto">Auto</option>
+                <option value="Disabled">Disabled</option>
+                <option value="Unsupported">
+                    Unsupported
+                </option>
+
+            </select>
+
+            <span class="field-description">
+                Controls mapping to dedicated DSP blocks.
+            </span>
+
+        </div>
+
+        <div class="form-group">
+
+            <label for="bram-mapping">
+                Block RAM Mapping
+            </label>
+
+            <select id="bram-mapping"
+                    class="form-control"
+                    disabled>
+
+                <option value="Auto">Auto</option>
+                <option value="Disabled">Disabled</option>
+                <option value="Unsupported">
+                    Unsupported
+                </option>
+
+            </select>
+
+            <span class="field-description">
+                Controls mapping to dedicated memory blocks.
+            </span>
+
+        </div>
+
+    </div>
+
+</div>
+
+
+<div class="configuration-subsection">
+
+    <h3>Placement and Routing</h3>
+
+    <div class="form-group field-spacing">
+
+        <label for="placement-seed">
+            Placement Seed
+        </label>
+
+        <input type="number"
+               id="placement-seed"
+               class="form-control"
+               min="1"
+               max="2147483647"
+               step="1"
+               value="1">
+
+        <span class="field-description">
+            Controls the initial placement seed.
+            Different seeds may produce different
+            implementation results.
+        </span>
+
+    </div>
+
+</div>
+
+
+<div class="configuration-subsection">
+
+    <h3>Design Space Exploration</h3>
+
+    <div class="form-grid field-spacing">
+
+        <div class="form-group">
+
+            <label for="exploration-strategy">
+                Exploration Strategy
+            </label>
+
+            <select id="exploration-strategy"
+                    class="form-control">
+
+                <option value="Quick">
+                    Quick
+                </option>
+
+                <option value="Exhaustive">
+                    Exhaustive
+                </option>
+
+            </select>
+
+            <span id="exploration-description"
+                  class="field-description">
+
+                Evaluate a focused set of candidate
+                configurations.
+
+            </span>
+
+        </div>
+
+        <div class="form-group">
+
+            <label for="maximum-iterations">
+                Maximum Iterations
+            </label>
+
+            <input type="number"
+                   id="maximum-iterations"
+                   class="form-control"
+                   min="1"
+                   max="1000"
+                   step="1"
+                   value="20">
+
+            <span class="field-description">
+                Maximum permitted optimization iterations.
+            </span>
+
+        </div>
+
+    </div>
+
+</div>
+
+
+<div class="settings-actions">
+
+    <button type="button"
+            id="restore-advanced-defaults"
+            class="secondary-button">
+
+        Restore Advanced Defaults
+
+    </button>
+
+</div>
+
+
+<div id="advanced-settings-error"
+     class="error-message"
+     role="alert"
+     hidden>
+</div>

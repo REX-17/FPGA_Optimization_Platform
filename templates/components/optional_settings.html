@@ -1,0 +1,202 @@
+<div class="configuration-subsection">
+
+    <h3>RTL Parameters</h3>
+
+    <p class="field-description">
+        Customize parameterized RTL designs without
+        modifying their original source files.
+    </p>
+
+    <div id="parameter-defaults-display"
+         class="configuration-note field-spacing">
+
+        No parameter defaults currently available.
+
+    </div>
+
+    <div class="form-group field-spacing">
+
+        <label for="parameter-overrides">
+            Parameter Overrides
+        </label>
+
+        <textarea id="parameter-overrides"
+                  class="form-control code-input"
+                  rows="3"
+                  placeholder="WIDTH=16"></textarea>
+
+        <span class="field-description">
+            Enter one PARAMETER=VALUE assignment per line.
+            Leave empty to preserve the original RTL defaults.
+        </span>
+
+    </div>
+
+    <div class="form-group field-spacing">
+
+        <label for="parameter-ranges">
+            Parameter Exploration Ranges
+        </label>
+
+        <textarea id="parameter-ranges"
+                  class="form-control code-input"
+                  rows="3"
+                  placeholder="WIDTH=8,16,32"></textarea>
+
+        <span class="field-description">
+            Enter one parameter per line with
+            comma-separated candidate values.
+        </span>
+
+    </div>
+
+    <p class="configuration-note field-spacing">
+
+        Parameter changes may require corresponding
+        testbench modifications. Functional equivalence
+        is not automatically guaranteed.
+
+    </p>
+
+</div>
+
+
+<div class="configuration-subsection">
+
+    <h3>Resource Utilization Limits</h3>
+
+    <p class="field-description">
+        Specify the maximum acceptable percentage
+        of available FPGA resources.
+    </p>
+
+    <div class="form-grid field-spacing">
+
+        <div class="form-group">
+
+            <label for="resource-lut">
+                LUT Limit (%)
+            </label>
+
+            <input type="number"
+                   id="resource-lut"
+                   class="form-control"
+                   min="0"
+                   max="100"
+                   step="any"
+                   value="100">
+
+        </div>
+
+        <div class="form-group">
+
+            <label for="resource-ff">
+                Flip-Flop Limit (%)
+            </label>
+
+            <input type="number"
+                   id="resource-ff"
+                   class="form-control"
+                   min="0"
+                   max="100"
+                   step="any"
+                   value="100">
+
+        </div>
+
+        <div id="resource-dsp-group"
+             class="form-group"
+             hidden>
+
+            <label for="resource-dsp">
+                DSP Limit (%)
+            </label>
+
+            <input type="number"
+                   id="resource-dsp"
+                   class="form-control"
+                   min="0"
+                   max="100"
+                   step="any"
+                   value="100"
+                   disabled>
+
+        </div>
+
+        <div id="resource-bram-group"
+             class="form-group"
+             hidden>
+
+            <label for="resource-bram">
+                Block RAM Limit (%)
+            </label>
+
+            <input type="number"
+                   id="resource-bram"
+                   class="form-control"
+                   min="0"
+                   max="100"
+                   step="any"
+                   value="100"
+                   disabled>
+
+        </div>
+
+    </div>
+
+</div>
+
+
+<div class="configuration-subsection">
+
+    <h3>Physical Constraints</h3>
+
+    <div class="form-group field-spacing">
+
+        <label for="constraint-file">
+            Constraint File (Optional)
+        </label>
+
+        <input type="file"
+               id="constraint-file"
+               class="file-input"
+               accept=".lpf,.pcf"
+               disabled>
+
+        <span id="constraint-format-description"
+              class="field-description">
+
+            Select an FPGA device first.
+
+        </span>
+
+    </div>
+
+    <div id="constraint-file-list"
+         class="file-list">
+    </div>
+
+    <div class="configuration-note field-spacing">
+
+        <strong>Implementation Mode:</strong>
+
+        <span id="implementation-mode">
+            Analysis Only
+        </span>
+
+        <p>
+            Without physical constraints, the platform
+            performs analysis without authorizing
+            bitstream generation.
+        </p>
+
+    </div>
+
+</div>
+
+
+<div id="optional-settings-error"
+     class="error-message"
+     role="alert"
+     hidden>
+</div>

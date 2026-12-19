@@ -1,0 +1,205 @@
+{
+    "schema_version": "1.0",
+    "samples": [
+        {
+            "id": "binary_counter",
+            "name": "Binary Counter",
+            "difficulty": "Beginner",
+            "description": "Counts upwards on each clock cycle when enabled.",
+            "learning_objectives": [
+                "Sequential logic",
+                "Registers and counters",
+                "Clock and reset signals"
+            ],
+            "rtl_files": [
+                "binary_counter/counter.v"
+            ],
+            "testbench": "binary_counter/counter_tb.v",
+            "top_module": "counter",
+            "testbench_top_module": "counter_tb",
+            "recommended_settings": {
+                "family": "iCE40",
+                "device": "HX8K",
+                "target_frequency_mhz": 50,
+                "optimisation_objective": "balanced"
+            },
+            "parameters": {
+                "WIDTH": 8
+            }
+        },
+        {
+            "id": "alu",
+            "name": "Arithmetic Logic Unit",
+            "difficulty": "Beginner",
+            "description": "Performs eight arithmetic and logical operations on two inputs.",
+            "learning_objectives": [
+                "Combinational logic",
+                "Arithmetic operations",
+                "Logic resource usage"
+            ],
+            "rtl_files": [
+                "alu/alu.v"
+            ],
+            "testbench": "alu/alu_tb.v",
+            "top_module": "alu",
+            "testbench_top_module": "alu_tb",
+            "recommended_settings": {
+                "family": "iCE40",
+                "device": "HX8K",
+                "target_frequency_mhz": 50,
+                "optimisation_objective": "area"
+            },
+            "parameters": {}
+        },
+        {
+            "id": "fsm_controller",
+            "name": "Finite State Machine",
+            "difficulty": "Beginner",
+            "description": "Controls a sequence of operations by switching between different states.",
+            "learning_objectives": [
+                "State machines",
+                "Control logic",
+                "State transitions"
+            ],
+            "rtl_files": [
+                "fsm_controller/fsm.v"
+            ],
+            "testbench": "fsm_controller/fsm_tb.v",
+            "top_module": "fsm",
+            "testbench_top_module": "fsm_tb",
+            "recommended_settings": {
+                "family": "iCE40",
+                "device": "HX8K",
+                "target_frequency_mhz": 50,
+                "optimisation_objective": "balanced"
+            },
+            "parameters": {}
+        },
+        {
+            "id": "pipelined_adder",
+            "name": "Pipelined Adder",
+            "difficulty": "Intermediate",
+            "description": "Adds two numbers using registers to divide the computation into stages.",
+            "learning_objectives": [
+                "Pipelining",
+                "Timing analysis",
+                "Register utilization"
+            ],
+            "rtl_files": [
+                "pipelined_adder/pipelined_adder.v"
+            ],
+            "testbench": "pipelined_adder/pipelined_adder_tb.v",
+            "top_module": "pipelined_adder",
+            "testbench_top_module": "pipelined_adder_tb",
+            "recommended_settings": {
+                "family": "ECP5",
+                "device": "LFE5U-45F",
+                "target_frequency_mhz": 100,
+                "optimisation_objective": "performance"
+            },
+            "parameters": {
+                "WIDTH": 8
+            }
+        },
+        {
+            "id": "parameterized_multiplier",
+            "name": "Parameterized Multiplier",
+            "difficulty": "Intermediate",
+            "description": "Multiplies two numbers with an adjustable input bit width.",
+            "learning_objectives": [
+                "Parameterized RTL",
+                "DSP resource mapping",
+                "Performance and resource trade-offs"
+            ],
+            "rtl_files": [
+                "parameterized_multiplier/multiplier.v"
+            ],
+            "testbench": "parameterized_multiplier/multiplier_tb.v",
+            "top_module": "multiplier",
+            "testbench_top_module": "multiplier_tb",
+            "recommended_settings": {
+                "family": "ECP5",
+                "device": "LFE5U-45F",
+                "target_frequency_mhz": 100,
+                "optimisation_objective": "balanced"
+            },
+            "parameters": {
+                "WIDTH": 8
+            }
+        },
+        {
+            "id": "synchronous_fifo",
+            "name": "Synchronous FIFO",
+            "difficulty": "Intermediate",
+            "description": "Stores data temporarily and retrieves it in the same order in which it arrived.",
+            "learning_objectives": [
+                "Memory architecture",
+                "Read and write control",
+                "Buffer management"
+            ],
+            "rtl_files": [
+                "synchronous_fifo/fifo.v"
+            ],
+            "testbench": "synchronous_fifo/fifo_tb.v",
+            "top_module": "fifo",
+            "testbench_top_module": "fifo_tb",
+            "recommended_settings": {
+                "family": "ECP5",
+                "device": "LFE5U-45F",
+                "target_frequency_mhz": 50,
+                "optimisation_objective": "area"
+            },
+            "parameters": {}
+        },
+        {
+            "id": "fir_filter",
+            "name": "FIR Filter",
+            "difficulty": "Advanced",
+            "description": "Processes digital samples using a four-tap finite impulse response filter.",
+            "learning_objectives": [
+                "Digital signal processing",
+                "Delay registers",
+                "Arithmetic resource utilization"
+            ],
+            "rtl_files": [
+                "fir_filter/fir_filter.v"
+            ],
+            "testbench": "fir_filter/fir_filter_tb.v",
+            "top_module": "fir_filter",
+            "testbench_top_module": "fir_filter_tb",
+            "recommended_settings": {
+                "family": "ECP5",
+                "device": "LFE5U-45F",
+                "target_frequency_mhz": 100,
+                "optimisation_objective": "performance"
+            },
+            "parameters": {}
+        },
+        {
+            "id": "hierarchical_design",
+            "name": "Multi-module Design",
+            "difficulty": "Advanced",
+            "description": "Combines a controller and datapath into a complete hardware design.",
+            "learning_objectives": [
+                "Hierarchical RTL",
+                "Multi-file design processing",
+                "Module connectivity"
+            ],
+            "rtl_files": [
+                "hierarchical_design/top.v",
+                "hierarchical_design/datapath.v",
+                "hierarchical_design/controller.v"
+            ],
+            "testbench": "hierarchical_design/top_tb.v",
+            "top_module": "top",
+            "testbench_top_module": "top_tb",
+            "recommended_settings": {
+                "family": "ECP5",
+                "device": "LFE5U-45F",
+                "target_frequency_mhz": 50,
+                "optimisation_objective": "balanced"
+            },
+            "parameters": {}
+        }
+    ]
+}

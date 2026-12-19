@@ -1,0 +1,767 @@
+from flask import (
+    Blueprint,
+    render_template,
+    jsonify
+)
+
+from samples.sample_manager import (
+    list_samples,
+    get_sample
+)
+
+from config.device_registry import DeviceRegistry
+
+
+gui_blueprint = Blueprint(
+    "gui",
+    __name__
+)
+
+
+@gui_blueprint.get("/")
+def workspace():
+
+    return render_template(
+        "workspace.html",
+        active_page="workspace"
+    )
+
+
+@gui_blueprint.get("/api/health")
+def health():
+
+    return jsonify({
+        "application_status": "AVAILABLE",
+        "application_name": (
+            "Intelligent FPGA Design Analysis "
+            "and Optimization Platform"
+        )
+    })
+
+
+@gui_blueprint.get("/api/samples")
+def samples():
+
+    try:
+
+        return jsonify({
+            "status": "SUCCESS",
+            "samples": list_samples()
+        })
+
+    except Exception as error:
+
+        return jsonify({
+            "status": "ERROR",
+            "message": str(error)
+        }), 500
+
+
+@gui_blueprint.get("/api/samples/<sample_id>")
+def sample_details(sample_id):
+
+    try:
+
+        return jsonify({
+            "status": "SUCCESS",
+            "sample": get_sample(sample_id)
+        })
+
+    except ValueError as error:
+
+        return jsonify({
+            "status": "ERROR",
+            "message": str(error)
+        }), 400
+
+    except Exception as error:
+
+        return jsonify({
+            "status": "ERROR",
+            "message": str(error)
+        }), 500
+
+
+@gui_blueprint.get("/api/devices")
+def fpga_devices():
+
+    try:
+
+        registry = DeviceRegistry()
+
+        families = []
+
+        for family in registry.get_families():
+
+            devices = []
+
+            for device in registry.get_devices(family):
+
+                profile = registry.get_device_profile(
+                    family,
+                    device
+                )
+
+                devices.append({
+                    "name": device,
+
+                    "validated": registry.is_validated(
+                        family,
+                        device
+                    ),
+
+                    "capabilities":
+                        profile["capabilities"],
+
+                    "toolchain":
+                        profile["toolchain"]
+                })
+
+            families.append({
+                "name": family,
+                "devices": devices
+            })
+
+        return jsonify({
+            "status": "SUCCESS",
+            "families": families,
+            "family_count": len(families),
+            "device_count": sum(
+                len(family["devices"])
+                for family in families
+            )
+        })
+
+    except Exception as error:
+
+        return jsonify({
+            "status": "ERROR",
+            "message": str(error)
+        }), 500
+
+
+@gui_blueprint.get("/configuration-guide")
+def configuration_guide():
+
+    return render_template(
+        "help.html",
+        active_page="help"
+    )
+
+from flask import request
+
+from gui.input_validator import (
+    validate_workspace_configuration,
+    InputValidationError
+)
+
+
+@gui_blueprint.post("/api/validate-configuration")
+def validate_configuration():
+
+    try:
+
+        payload = request.get_json(
+            silent=True
+        )
+
+        result = validate_workspace_configuration(
+            payload
+        )
+
+        return jsonify({
+
+            "status": "SUCCESS",
+
+            "validation": result
+
+        })
+
+    except InputValidationError as error:
+
+        return jsonify({
+
+            "status": "ERROR",
+
+            "message": str(error)
+
+        }), 400
+
+    except Exception:
+
+        return jsonify({
+
+            "status": "ERROR",
+
+            "message": (
+                "An internal configuration "
+                "validation error occurred."
+            )
+
+        }), 500
+
+
+
+
+# ==========================================
+# RUN PROGRESS AND EXECUTION STATUS
+# ==========================================
+
+from gui.execution_manager import (
+    get_execution_status,
+    get_execution_logs,
+    get_execution_queue_summary,
+    ExecutionManagerError
+)
+
+from gui.session_manager import (
+    load_session,
+    SessionError
+)
+
+
+# ==========================================
+# RUN PROGRESS PAGE
+# ==========================================
+
+@gui_blueprint.get("/runs/<run_id>/progress")
+def run_progress(run_id):
+
+    try:
+
+        session = load_session(run_id)
+
+        return render_template(
+
+            "execution.html",
+
+            active_page="execution",
+
+            run_id=run_id,
+
+            session=session
+
+        )
+
+    except SessionError:
+
+        return "Run session not found.", 404
+
+
+# ==========================================
+# RUN STATUS API
+# ==========================================
+
+@gui_blueprint.get("/api/runs/<run_id>/status")
+def run_status(run_id):
+
+    try:
+
+        status = get_execution_status(run_id)
+
+        return jsonify({
+
+            "status": "SUCCESS",
+
+            "execution": status
+
+        })
+
+    except SessionError:
+
+        return jsonify({
+
+            "status": "ERROR",
+
+            "message": "Run session not found."
+
+        }), 404
+
+    except Exception:
+
+        return jsonify({
+
+            "status": "ERROR",
+
+            "message": (
+                "Unable to retrieve execution status."
+            )
+
+        }), 500
+
+
+# ==========================================
+# LIVE EXECUTION LOG API
+# ==========================================
+
+@gui_blueprint.get("/api/runs/<run_id>/logs")
+def run_logs(run_id):
+
+    try:
+
+        raw_limit = request.args.get(
+            "limit",
+            "100"
+        )
+
+        try:
+
+            limit = int(raw_limit)
+
+        except (TypeError, ValueError):
+
+            raise ExecutionManagerError(
+                "Invalid log line limit."
+            )
+
+        logs = get_execution_logs(
+
+            run_id,
+
+            max_lines=limit
+
+        )
+
+        return jsonify({
+
+            "status": "SUCCESS",
+
+            "logs": logs
+
+        })
+
+    except SessionError:
+
+        return jsonify({
+
+            "status": "ERROR",
+
+            "message": "Run session not found."
+
+        }), 404
+
+    except ExecutionManagerError as error:
+
+        return jsonify({
+
+            "status": "ERROR",
+
+            "message": str(error)
+
+        }), 400
+
+    except Exception:
+
+        return jsonify({
+
+            "status": "ERROR",
+
+            "message": (
+                "Unable to retrieve execution logs."
+            )
+
+        }), 500
+
+
+# ==========================================
+# EXECUTION QUEUE API
+# ==========================================
+
+@gui_blueprint.get("/api/execution/queue")
+def execution_queue():
+
+    try:
+
+        queue = get_execution_queue_summary()
+
+        return jsonify({
+
+            "status": "SUCCESS",
+
+            "queue": queue
+
+        })
+
+    except Exception:
+
+        return jsonify({
+
+            "status": "ERROR",
+
+            "message": (
+                "Unable to retrieve execution queue."
+            )
+
+        }), 500
+
+
+# ==========================================
+# RUN ANALYSIS SUBMISSION
+# ==========================================
+
+import json
+
+from werkzeug.exceptions import RequestEntityTooLarge
+
+from gui.input_manager import (
+    prepare_run_inputs,
+    InputManagerError
+)
+
+from gui.input_validator import (
+    InputValidationError
+)
+
+from gui.execution_manager import (
+    submit_run
+)
+
+from gui.session_manager import (
+    update_session
+)
+
+from flask import url_for
+
+
+# ==========================================
+# MULTIPART CONFIGURATION PARSING
+# ==========================================
+
+def parse_submission_configuration():
+
+    if request.mimetype != "multipart/form-data":
+
+        raise InputValidationError(
+            "Expected multipart form data."
+        )
+
+    configurations = request.form.getlist(
+        "configuration"
+    )
+
+    if len(configurations) != 1:
+
+        raise InputValidationError(
+            "Exactly one configuration is required."
+        )
+
+    raw_configuration = configurations[0]
+
+    if not raw_configuration.strip():
+
+        raise InputValidationError(
+            "Run configuration is missing."
+        )
+
+    try:
+
+        configuration = json.loads(
+            raw_configuration
+        )
+
+    except json.JSONDecodeError:
+
+        raise InputValidationError(
+            "Invalid configuration JSON."
+        )
+
+    if not isinstance(configuration, dict):
+
+        raise InputValidationError(
+            "Configuration must be a JSON object."
+        )
+
+    return configuration
+
+
+# ==========================================
+# SINGLE FILE RETRIEVAL
+# ==========================================
+
+def get_single_submission_file(field_name):
+
+    files = request.files.getlist(
+        field_name
+    )
+
+    if len(files) > 1:
+
+        raise InputValidationError(
+            f"Only one {field_name} is allowed."
+        )
+
+    if not files:
+
+        return None
+
+    uploaded_file = files[0]
+
+    if not uploaded_file.filename:
+
+        raise InputValidationError(
+            f"Invalid {field_name} filename."
+        )
+
+    return uploaded_file
+
+
+# ==========================================
+# RUN SUBMISSION ENDPOINT
+# ==========================================
+
+@gui_blueprint.post("/api/runs")
+def create_analysis_run():
+
+    run_id = None
+
+    try:
+
+        # ----------------------------------
+        # Parse submitted configuration.
+        # ----------------------------------
+
+        configuration = (
+            parse_submission_configuration()
+        )
+
+        allowed_file_fields = {
+
+            "rtl_files",
+
+            "testbench",
+
+            "constraint_file"
+
+        }
+
+        unexpected_fields = (
+
+            set(request.files.keys())
+
+            - allowed_file_fields
+
+        )
+
+        if unexpected_fields:
+
+            raise InputValidationError(
+                "Unexpected uploaded file fields."
+            )
+
+        # ----------------------------------
+        # Retrieve actual uploaded files.
+        # ----------------------------------
+
+        rtl_uploads = request.files.getlist(
+            "rtl_files"
+        )
+
+        for uploaded_file in rtl_uploads:
+
+            if not uploaded_file.filename:
+
+                raise InputValidationError(
+                    "Invalid RTL filename."
+                )
+
+        testbench_upload = (
+            get_single_submission_file(
+                "testbench"
+            )
+        )
+
+        constraint_upload = (
+            get_single_submission_file(
+                "constraint_file"
+            )
+        )
+
+        # ----------------------------------
+        # Validate design source.
+        # ----------------------------------
+
+        design = configuration.get("design")
+
+        if not isinstance(design, dict):
+
+            raise InputValidationError(
+                "Design configuration is missing."
+            )
+
+        source = design.get("source")
+
+        if source == "BUILT_IN_SAMPLE":
+
+            if rtl_uploads or testbench_upload is not None:
+
+                raise InputValidationError(
+                    "Built-in samples cannot include "
+                    "additional uploaded RTL or testbench files."
+                )
+
+        elif source == "UPLOADED_RTL":
+
+            if not rtl_uploads:
+
+                raise InputValidationError(
+                    "At least one RTL file is required."
+                )
+
+        else:
+
+            raise InputValidationError(
+                "Invalid design source."
+            )
+
+        # ----------------------------------
+        # Prepare isolated run inputs.
+        # ----------------------------------
+
+        prepared = prepare_run_inputs(
+
+            configuration,
+
+            rtl_uploads=rtl_uploads,
+
+            testbench_upload=testbench_upload,
+
+            constraint_upload=constraint_upload
+
+        )
+
+        run_id = prepared["run_id"]
+
+        if prepared["status"] != "READY":
+
+            raise ExecutionManagerError(
+                "Run preparation did not complete."
+            )
+
+        # ----------------------------------
+        # Submit background execution.
+        # ----------------------------------
+
+        submission = submit_run(run_id)
+
+        if submission["submission_status"] != "SUCCESS":
+
+            raise ExecutionManagerError(
+                "Run submission failed."
+            )
+
+        # ----------------------------------
+        # Return run information.
+        # ----------------------------------
+
+        return jsonify({
+
+            "status": "SUCCESS",
+
+            "message": (
+                "Run submitted successfully."
+            ),
+
+            "run_id": run_id,
+
+            "execution_status":
+                submission["session"]["status"],
+
+            "progress_url": url_for(
+
+                "gui.run_progress",
+
+                run_id=run_id
+
+            ),
+
+            "status_url": url_for(
+
+                "gui.run_status",
+
+                run_id=run_id
+
+            ),
+
+            "logs_url": url_for(
+
+                "gui.run_logs",
+
+                run_id=run_id
+
+            ),
+
+            "deployment_ready": False,
+
+            "automatic_deployment_allowed": False
+
+        }), 202
+
+    except RequestEntityTooLarge:
+
+        return jsonify({
+
+            "status": "ERROR",
+
+            "message": (
+                "Upload exceeds the maximum "
+                "allowed request size."
+            )
+
+        }), 413
+
+    except (
+        InputValidationError,
+        InputManagerError
+    ) as error:
+
+        return jsonify({
+
+            "status": "ERROR",
+
+            "message": str(error)
+
+        }), 400
+
+    except Exception as error:
+
+        # Mark a prepared but unsubmitted
+        # session as failed.
+
+        if run_id is not None:
+
+            try:
+
+                session = load_session(run_id)
+
+                if session["status"] == "READY":
+
+                    update_session(
+
+                        run_id,
+
+                        status="FAILED",
+
+                        current_stage="SUBMISSION_FAILURE",
+
+                        message="Run submission failed.",
+
+                        error=str(error)
+
+                    )
+
+            except Exception:
+
+                pass
+
+        return jsonify({
+
+            "status": "ERROR",
+
+            "message": (
+                "Unable to prepare or submit "
+                "the analysis run."
+            ),
+
+            "run_id": run_id
+
+        }), 500

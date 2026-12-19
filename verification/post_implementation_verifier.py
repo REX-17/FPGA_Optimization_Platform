@@ -1,4 +1,6 @@
-
+import tempfile
+import json
+from verification.primitive_compatibility import adapt_routed_netlist
 import os
 import re
 import shutil
@@ -571,6 +573,26 @@ def analyze_simulation_library(library):
                 blackbox_text
             )
         )
+    supplementary_models = {}
+
+    if library["family"] == "ECP5":
+
+        if (
+            "GND" not in simulation_modules
+            and "GND" not in blackbox_models
+        ):
+
+            supplementary_models["GND"] = (
+                "module GND(output wire F);\n"
+                "    assign F = 1'b0;\n"
+                "endmodule\n"
+            )
+
+            functional_models.add("GND")
+
+    library["supplementary_models"] = (
+        supplementary_models
+    )
 
     return {
         "functional_models": sorted(
@@ -587,7 +609,7 @@ def analyze_simulation_library(library):
 
         "total_simulation_modules": len(
             simulation_modules
-        ),
+        ) + len(supplementary_models),
 
         "total_functional_models": len(
             functional_models
@@ -953,109 +975,57 @@ def compare_netlist_ports(
 # ==================================================
 
 
-def convert_netlist_to_verilog(
-    netlist_analysis,
-    directory
-):
 
-    directory = Path(directory)
 
-    directory.mkdir(
-        parents=True,
-        exist_ok=True
-    )
-
-    netlist_path = Path(
-        netlist_analysis["netlist_path"]
-    ).resolve()
-
-    verilog_path = (
-        directory / "simulation_netlist.v"
-    ).resolve()
-
-    log_path = (
-        directory / "conversion_log.txt"
-    )
-
-    top_module = netlist_analysis[
-        "top_module"
-    ]
-
-    expected_top = netlist_analysis[
-        "expected_top_module"
-    ]
-
-    for name in [
-        top_module,
-        expected_top
-    ]:
-
-        if not re.fullmatch(
-            r"[a-zA-Z_][a-zA-Z0-9_$]*",
-            name
-        ):
-
-            raise ValueError(
-                f"Unsupported module name: {name}"
+def convert_netlist_to_verilog(netlist_analysis, directory, family=None):
+    directory = Path(directory).resolve()
+    directory.mkdir(parents=True, exist_ok=True)
+    netlist_path = Path(netlist_analysis["netlist_path"]).resolve()
+    verilog_path = directory / "simulation_netlist.v"
+    log_path = directory / "conversion_log.txt"
+    top_module = netlist_analysis["top_module"]
+    expected_top = netlist_analysis["expected_top_module"]
+    for name in (top_module, expected_top):
+        if not re.fullmatch(r"[a-zA-Z_][a-zA-Z0-9_$]*", name):
+            raise ValueError(f"Unsupported module name: {name}")
+    with tempfile.TemporaryDirectory(prefix="fpga_conv_") as temporary:
+        workspace = Path(temporary)
+        models = {}
+        changes = []
+        if family is not None:
+            adapted, models, changes = adapt_routed_netlist(load_json(netlist_path), family)
+            (workspace / "input.json").write_text(json.dumps(adapted), encoding="utf-8")
+            shutil.copy2(workspace / "input.json", directory / "simulation_input.json")
+            save_json({"family": family, "changes": changes}, directory / "primitive_compatibility_report.json")
+        else:
+            shutil.copy2(netlist_path, workspace / "input.json")
+        commands = ['read_json "input.json"']
+        if top_module != expected_top:
+            commands.append(f"rename {top_module} {expected_top}")
+        commands.append('write_verilog -noattr "simulation_netlist.v"')
+        temporary_log = workspace / "conversion_log.txt"
+        try:
+            result = run_tool(
+                command=["yosys", "-p", "; ".join(commands)],
+                log_path=temporary_log,
+                tool_name="Netlist Verilog conversion",
+                timeout=120,
+                cwd=workspace
             )
-
-    commands = [
-        f'read_json "{netlist_path.as_posix()}"'
-    ]
-
-    if top_module != expected_top:
-
-        commands.append(
-            f"rename {top_module} {expected_top}"
-        )
-
-    commands.append(
-        f'write_verilog -noattr '
-        f'"{verilog_path.as_posix()}"'
-    )
-
-    result = run_tool(
-        command=[
-            "yosys",
-            "-p",
-            "; ".join(commands)
-        ],
-
-        log_path=log_path,
-
-        tool_name="Netlist Verilog conversion",
-
-        timeout=120,
-
-        cwd=directory
-    )
-
-    raise_tool_error(
-        result,
-        "Netlist Verilog conversion",
-        log_path
-    )
-
-    if (
-        not verilog_path.is_file()
-        or verilog_path.stat().st_size == 0
-    ):
-
-        raise RuntimeError(
-            "Simulation Verilog netlist "
-            "was not generated."
-        )
-
+            raise_tool_error(result, "Netlist Verilog conversion", temporary_log)
+            generated = workspace / "simulation_netlist.v"
+            if not generated.is_file() or generated.stat().st_size == 0:
+                raise RuntimeError("Simulation Verilog netlist was not generated.")
+            shutil.copy2(generated, verilog_path)
+        finally:
+            if temporary_log.is_file():
+                shutil.copy2(temporary_log, log_path)
     return {
         "conversion_status": "SUCCESS",
-
-        "verilog_netlist": str(
-            verilog_path
-        ),
-
-        "conversion_log": str(
-            log_path
-        )
+        "verilog_netlist": str(verilog_path),
+        "conversion_log": str(log_path),
+        "simulation_adapter_models": models,
+        "simulation_adapter_changes": changes
     }
 
 
@@ -1074,165 +1044,221 @@ def execute_netlist_simulation(
 
     directory = Path(directory).resolve()
 
+    directory.mkdir(
+        parents=True,
+        exist_ok=True
+    )
+
     executable = (
         directory / "netlist_simulation.vvp"
     )
 
-    compile_log = (
-        directory / "compile_log.txt"
-    )
+    compile_log = directory / "compile_log.txt"
 
-    simulation_log = (
-        directory / "simulation_log.txt"
-    )
+    simulation_log = directory / "simulation_log.txt"
 
-    command = [
-        "iverilog",
-        "-g2012",
-        "-s",
-        testbench_top,
-        "-I",
-        library["library_directory"],
-        "-o",
-        str(executable),
-        library["simulation_library"],
-        str(verilog_netlist),
-        str(testbench)
-    ]
+    waveform_files = []
 
-    compile_result = run_tool(
-        command=command,
+    with tempfile.TemporaryDirectory(
+        prefix="fpga_sim_"
+    ) as temporary:
 
-        log_path=compile_log,
+        workspace = Path(temporary)
 
-        tool_name="Netlist simulation compilation",
-
-        timeout=120,
-
-        cwd=directory
-    )
-
-    compile_output = (
-        (compile_result.stdout or "")
-        + "\n"
-        + (compile_result.stderr or "")
-    )
-
-    if compile_result.returncode != 0:
-
-        return {
-            "compilation_status": "FAILED",
-
-            "simulation_status": "NOT_PERFORMED",
-
-            "verification_status": "UNVERIFIED",
-
-            "failure_reason": (
-                "Netlist or testbench compilation "
-                "was unsuccessful."
-            ),
-
-            "compile_log": str(compile_log),
-
-            "simulation_log": None,
-
-            "output": compile_output,
-
-            "waveform_files": []
-        }
-
-    simulation_result = run_tool(
-        command=[
-            "vvp",
-            str(executable)
-        ],
-
-        log_path=simulation_log,
-
-        tool_name="Netlist functional simulation",
-
-        timeout=120,
-
-        cwd=directory
-    )
-
-    output = simulation_result.stdout or ""
-
-    errors = simulation_result.stderr or ""
-
-    output_lines = [
-        line.strip()
-        for line in output.splitlines()
-    ]
-
-    failure_reason = None
-
-    if "VERIFICATION_STATUS: FAIL" in output_lines:
-
-        verification_status = "FAIL"
-
-        failure_reason = (
-            "Testbench reported incorrect "
-            "netlist behavior."
+        shutil.copy2(
+            verilog_netlist,
+            workspace / "simulation_netlist.v"
         )
 
-    elif simulation_result.returncode != 0:
-
-        verification_status = "UNVERIFIED"
-
-        failure_reason = (
-            "Simulation terminated unsuccessfully "
-            "without an explicit functional verdict."
+        shutil.copy2(
+            testbench,
+            workspace / "testbench.v"
         )
 
-    elif "VERIFICATION_STATUS: PASS" in output_lines:
-
-        verification_status = "PASS"
-
-    else:
-
-        verification_status = "UNVERIFIED"
-
-        failure_reason = (
-            "No explicit functional verification "
-            "marker was produced."
+        supplementary = library.get(
+            "supplementary_models", {}
         )
 
-    waveform_files = [
-        str(path.resolve())
-        for path in sorted(
-            directory.glob("*.vcd")
-        )
-        if path.stat().st_size > 0
-    ]
+        command = [
+            "iverilog",
+            "-g2012",
+            "-s",
+            testbench_top,
+            "-I",
+            library["library_directory"],
+            "-o",
+            "netlist_simulation.vvp",
+            library["simulation_library"]
+        ]
 
-    return {
-        "compilation_status": "SUCCESS",
+        if supplementary:
 
-        "simulation_status": (
-            "SUCCESS"
-            if simulation_result.returncode == 0
-            else "FAILED"
-        ),
+            model_path = (
+                workspace / "supplementary_models.v"
+            )
 
-        "verification_status": verification_status,
+            model_path.write_text(
+                "\n".join(supplementary.values()),
+                encoding="utf-8"
+            )
 
-        "failure_reason": failure_reason,
+            command.append(
+                "supplementary_models.v"
+            )
 
-        "returncode": simulation_result.returncode,
+            shutil.copy2(
+                model_path,
+                directory / "supplementary_models.v"
+            )
 
-        "compile_log": str(compile_log),
+        command.extend([
+            "simulation_netlist.v",
+            "testbench.v"
+        ])
 
-        "simulation_log": str(simulation_log),
+        try:
 
-        "simulation_executable": str(executable),
+            compile_result = run_tool(
+                command=command,
+                log_path=workspace / "compile_log.txt",
+                tool_name="Netlist simulation compilation",
+                timeout=120,
+                cwd=workspace
+            )
 
-        "output": output,
+            compile_output = (
+                (compile_result.stdout or "")
+                + "\n"
+                + (compile_result.stderr or "")
+            )
 
-        "errors": errors,
+            if compile_result.returncode != 0:
 
-        "waveform_files": waveform_files
-    }
+                return {
+                    "compilation_status": "FAILED",
+                    "simulation_status": "NOT_PERFORMED",
+                    "verification_status": "UNVERIFIED",
+                    "failure_reason": (
+                        "Netlist or testbench compilation "
+                        "was unsuccessful."
+                    ),
+                    "compile_log": str(compile_log),
+                    "simulation_log": None,
+                    "output": compile_output,
+                    "waveform_files": []
+                }
+
+            simulation_result = run_tool(
+                command=[
+                    "vvp",
+                    "netlist_simulation.vvp"
+                ],
+                log_path=workspace / "simulation_log.txt",
+                tool_name="Netlist functional simulation",
+                timeout=120,
+                cwd=workspace
+            )
+
+            output = simulation_result.stdout or ""
+
+            errors = simulation_result.stderr or ""
+
+            output_lines = [
+                line.strip()
+                for line in output.splitlines()
+            ]
+
+            failure_reason = None
+
+            if "VERIFICATION_STATUS: FAIL" in output_lines:
+
+                verification_status = "FAIL"
+
+                failure_reason = (
+                    "Testbench reported incorrect "
+                    "netlist behavior."
+                )
+
+            elif simulation_result.returncode != 0:
+
+                verification_status = "UNVERIFIED"
+
+                failure_reason = (
+                    "Simulation terminated unsuccessfully."
+                )
+
+            elif "VERIFICATION_STATUS: PASS" in output_lines:
+
+                verification_status = "PASS"
+
+            else:
+
+                verification_status = "UNVERIFIED"
+
+                failure_reason = (
+                    "No explicit functional verification "
+                    "marker was produced."
+                )
+
+            for path in sorted(workspace.glob("*.vcd")):
+
+                if path.stat().st_size > 0:
+
+                    destination = directory / path.name
+
+                    shutil.copy2(
+                        path,
+                        destination
+                    )
+
+                    waveform_files.append(
+                        str(destination)
+                    )
+
+            return {
+                "compilation_status": "SUCCESS",
+
+                "simulation_status": (
+                    "SUCCESS"
+                    if simulation_result.returncode == 0
+                    else "FAILED"
+                ),
+
+                "verification_status": verification_status,
+
+                "failure_reason": failure_reason,
+
+                "returncode": simulation_result.returncode,
+
+                "compile_log": str(compile_log),
+
+                "simulation_log": str(simulation_log),
+
+                "simulation_executable": str(executable),
+
+                "output": output,
+
+                "errors": errors,
+
+                "waveform_files": waveform_files
+            }
+
+        finally:
+
+            for filename in (
+                "compile_log.txt",
+                "simulation_log.txt",
+                "netlist_simulation.vvp"
+            ):
+
+                source = workspace / filename
+
+                if source.is_file():
+
+                    shutil.copy2(
+                        source,
+                        directory / filename
+                    )
 
 
 # ==================================================
@@ -1366,18 +1392,27 @@ def verify_individual_netlist(
             conversion = (
                 convert_netlist_to_verilog(
                     netlist_analysis,
-                    directory
+                    directory,
+                    family=library["family"] if verification_level == "POST_ROUTE_FUNCTIONAL" else None
                 )
             )
 
             report.update(conversion)
+
+            simulation_library = deepcopy(library)
+            adapter_models = conversion["simulation_adapter_models"]
+            existing_models = simulation_library.setdefault("supplementary_models", {})
+            known_models = set(library_analysis["functional_models"]) | set(library_analysis["unconfirmed_models"]) | set(library_analysis["blackbox_models"])
+            if set(adapter_models) & (known_models | set(existing_models)):
+                raise ValueError("Simulation adapter model name collision")
+            existing_models.update(adapter_models)
 
             simulation = (
                 execute_netlist_simulation(
                     conversion["verilog_netlist"],
                     testbench,
                     testbench_top,
-                    library,
+                    simulation_library,
                     directory
                 )
             )

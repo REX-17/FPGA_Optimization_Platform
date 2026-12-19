@@ -1,0 +1,1028 @@
+{% extends "base.html" %}
+
+{% block title %}
+Configuration Guide | FPGA Optimization Platform
+{% endblock %}
+
+{% block content %}
+
+<section class="page-heading">
+
+    <div>
+
+        <div class="eyebrow">TECHNICAL REFERENCE</div>
+
+        <h1>Configuration Guide</h1>
+
+        <p class="page-description">
+            Understand the platform's configuration parameters,
+            implementation workflow and engineering limitations.
+        </p>
+
+    </div>
+
+    <a href="{{ url_for('gui.workspace') }}"
+       class="secondary-button">
+        Design Workspace
+    </a>
+
+</section>
+
+
+<div class="guide-layout">
+
+    <aside class="panel guide-navigation">
+
+        <h3>Contents</h3>
+
+        <a href="#getting-started">Getting Started</a>
+        <a href="#design-input">Design Input</a>
+        <a href="#fpga-selection">FPGA Selection</a>
+        <a href="#basic-settings">Basic Settings</a>
+        <a href="#rtl-parameters">RTL Parameters</a>
+        <a href="#resource-limits">Resource Limits</a>
+        <a href="#physical-constraints">Physical Constraints</a>
+        <a href="#advanced-settings">Advanced Settings</a>
+        <a href="#execution">Execution Workflow</a>
+        <a href="#results">Understanding Results</a>
+        <a href="#limitations">Engineering Limitations</a>
+        <a href="#troubleshooting">Troubleshooting</a>
+
+    </aside>
+
+
+    <div class="guide-content">
+
+        <!-- GETTING STARTED -->
+
+        <section id="getting-started"
+                 class="panel guide-section">
+
+            <h2>01. Getting Started</h2>
+
+            <p>
+                The platform analyzes RTL designs, evaluates FPGA
+                implementations and explores alternative hardware
+                configurations using automated engineering tools.
+            </p>
+
+            <h3>Recommended First Run</h3>
+
+            <ol>
+
+                <li>Select a beginner-level built-in sample.</li>
+
+                <li>Retain its recommended FPGA configuration.</li>
+
+                <li>Keep the original RTL parameter defaults.</li>
+
+                <li>Leave physical constraints empty.</li>
+
+                <li>Use the default advanced settings.</li>
+
+                <li>Enable functional verification.</li>
+
+                <li>Run the analysis and review the results.</li>
+
+            </ol>
+
+            <div class="configuration-note">
+
+                <strong>Recommendation:</strong>
+
+                Begin with the Binary Counter or Arithmetic
+                Logic Unit sample before exploring more
+                complex hardware architectures.
+
+            </div>
+
+        </section>
+
+
+        <!-- DESIGN INPUT -->
+
+        <section id="design-input"
+                 class="panel guide-section">
+
+            <h2>02. Design Input</h2>
+
+            <dl class="guide-definitions">
+
+                <dt>RTL Source Files</dt>
+
+                <dd>
+                    Verilog (.v) or SystemVerilog (.sv) files
+                    describing the hardware design. Multiple files
+                    may be supplied for hierarchical designs.
+                    Language support depends on the synthesis
+                    and simulation tools.
+                </dd>
+
+
+                <dt>Top Module</dt>
+
+                <dd>
+                    The main hardware module from which the
+                    complete design hierarchy is elaborated.
+                    The name must match an RTL module declaration.
+                </dd>
+
+
+                <dt>Testbench</dt>
+
+                <dd>
+                    A simulation module that applies input
+                    stimuli and checks the design's behavior.
+                    A self-checking testbench is recommended.
+                </dd>
+
+
+                <dt>Testbench Top Module</dt>
+
+                <dd>
+                    The simulation entry point containing
+                    the testbench logic. It is normally
+                    different from the RTL top module.
+                </dd>
+
+
+                <dt>Built-in Samples</dt>
+
+                <dd>
+                    Predefined RTL designs with testbenches,
+                    learning objectives and recommended FPGA
+                    configurations.
+                </dd>
+
+            </dl>
+
+            <h3>Sample Library</h3>
+
+            <div class="guide-table-wrapper">
+
+                <table class="guide-table">
+
+                    <thead>
+
+                        <tr>
+                            <th>Design</th>
+                            <th>Difficulty</th>
+                            <th>Primary Concept</th>
+                        </tr>
+
+                    </thead>
+
+                    <tbody>
+
+                        <tr>
+                            <td>Binary Counter</td>
+                            <td>Beginner</td>
+                            <td>Sequential logic</td>
+                        </tr>
+
+                        <tr>
+                            <td>Arithmetic Logic Unit</td>
+                            <td>Beginner</td>
+                            <td>Combinational logic</td>
+                        </tr>
+
+                        <tr>
+                            <td>FSM Controller</td>
+                            <td>Beginner</td>
+                            <td>State machines</td>
+                        </tr>
+
+                        <tr>
+                            <td>Pipelined Adder</td>
+                            <td>Intermediate</td>
+                            <td>Pipelining and timing</td>
+                        </tr>
+
+                        <tr>
+                            <td>Parameterized Multiplier</td>
+                            <td>Intermediate</td>
+                            <td>Arithmetic and DSP mapping</td>
+                        </tr>
+
+                        <tr>
+                            <td>Synchronous FIFO</td>
+                            <td>Intermediate</td>
+                            <td>Memory and buffering</td>
+                        </tr>
+
+                        <tr>
+                            <td>FIR Filter</td>
+                            <td>Advanced</td>
+                            <td>Digital signal processing</td>
+                        </tr>
+
+                        <tr>
+                            <td>Hierarchical Design</td>
+                            <td>Advanced</td>
+                            <td>Multi-module architecture</td>
+                        </tr>
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        </section>
+
+
+        <!-- FPGA SELECTION -->
+
+        <section id="fpga-selection"
+                 class="panel guide-section">
+
+            <h2>03. FPGA Selection</h2>
+
+            <h3>Lattice iCE40</h3>
+
+            <p>
+                A family of compact, low-power FPGAs suitable
+                for digital controllers, small hardware
+                architectures and embedded applications.
+            </p>
+
+            <p>
+                Supported models:
+                LP384, LP1K, LP4K, LP8K, HX1K,
+                HX4K, HX8K, UP3K and UP5K.
+            </p>
+
+            <h3>Lattice ECP5</h3>
+
+            <p>
+                A family of FPGAs offering larger logic
+                capacities and dedicated arithmetic resources,
+                suitable for more complex digital designs
+                and signal processing applications.
+            </p>
+
+            <p>
+                Supported models:
+                LFE5U-12F, LFE5U-25F,
+                LFE5U-45F and LFE5U-85F.
+            </p>
+
+            <div class="guide-table-wrapper">
+
+                <table class="guide-table">
+
+                    <thead>
+
+                        <tr>
+                            <th>Property</th>
+                            <th>iCE40</th>
+                            <th>ECP5</th>
+                        </tr>
+
+                    </thead>
+
+                    <tbody>
+
+                        <tr>
+                            <td>Supported Models</td>
+                            <td>9</td>
+                            <td>4</td>
+                        </tr>
+
+                        <tr>
+                            <td>Synthesis</td>
+                            <td>Yosys synth_ice40</td>
+                            <td>Yosys synth_ecp5</td>
+                        </tr>
+
+                        <tr>
+                            <td>Placement and Routing</td>
+                            <td>nextpnr-ice40</td>
+                            <td>nextpnr-ecp5</td>
+                        </tr>
+
+                        <tr>
+                            <td>Constraint Format</td>
+                            <td>.pcf</td>
+                            <td>.lpf</td>
+                        </tr>
+
+                        <tr>
+                            <td>Bitstream Tool</td>
+                            <td>icepack</td>
+                            <td>ecppack</td>
+                        </tr>
+
+                        <tr>
+                            <td>Bitstream Format</td>
+                            <td>.bin</td>
+                            <td>.bit</td>
+                        </tr>
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+            <div class="configuration-note">
+
+                Resource availability varies by device.
+                Select the exact FPGA model when targeting
+                a specific physical development board.
+
+            </div>
+
+        </section>
+
+
+        <!-- BASIC SETTINGS -->
+
+        <section id="basic-settings"
+                 class="panel guide-section">
+
+            <h2>04. Basic Settings</h2>
+
+            <dl class="guide-definitions">
+
+                <dt>Target Frequency (MHz)</dt>
+
+                <dd>
+                    The desired operating clock frequency
+                    used to establish implementation timing
+                    requirements.
+                </dd>
+
+            </dl>
+
+            <div class="guide-code">
+                Target Period (ns) = 1000 / Frequency (MHz)
+            </div>
+
+            <p>
+                For example, a target frequency of 50 MHz
+                corresponds to a clock period of 20 ns.
+            </p>
+
+            <h3>Optimization Goals</h3>
+
+            <dl class="guide-definitions">
+
+                <dt>Performance</dt>
+
+                <dd>
+                    Prioritizes timing performance and higher
+                    achievable clock frequencies among eligible
+                    configurations.
+                </dd>
+
+
+                <dt>Area</dt>
+
+                <dd>
+                    Prioritizes reduced hardware resource
+                    utilization while respecting the applicable
+                    design requirements.
+                </dd>
+
+
+                <dt>Balanced</dt>
+
+                <dd>
+                    Evaluates trade-offs between timing
+                    performance and resource utilization.
+                </dd>
+
+            </dl>
+
+            <div class="configuration-note">
+
+                Suggested starting settings:
+                50 MHz and Balanced optimization.
+                These are starting values, not guaranteed
+                operating specifications.
+
+            </div>
+
+        </section>
+
+
+        <!-- RTL PARAMETERS -->
+
+        <section id="rtl-parameters"
+                 class="panel guide-section">
+
+            <h2>05. RTL Parameters</h2>
+
+            <p>
+                RTL parameters allow hardware properties
+                such as data width, buffer depth and arithmetic
+                precision to be configured without rewriting
+                the original RTL source.
+            </p>
+
+            <h3>Parameter Overrides</h3>
+
+            <p>
+                Assign a specific value to an existing
+                configurable RTL parameter.
+            </p>
+
+            <pre class="guide-code">WIDTH=16
+DEPTH=32</pre>
+
+            <h3>Parameter Exploration Ranges</h3>
+
+            <p>
+                Specify multiple candidate values for
+                design space exploration.
+            </p>
+
+            <pre class="guide-code">WIDTH=8,16,32
+DEPTH=16,32,64</pre>
+
+            <p>
+                Enter one assignment per line. The current
+                interface accepts decimal integer values.
+                Parameter names must match actual RTL declarations.
+            </p>
+
+            <div class="guide-warning">
+
+                <strong>Important:</strong>
+
+                Parameter changes may alter functionality,
+                latency, precision or module interfaces.
+                Testbenches must remain compatible with
+                the evaluated configurations.
+
+            </div>
+
+        </section>
+
+
+        <!-- RESOURCE LIMITS -->
+
+        <section id="resource-limits"
+                 class="panel guide-section">
+
+            <h2>06. Resource Utilization Limits</h2>
+
+            <dl class="guide-definitions">
+
+                <dt>LUT — Look-Up Table</dt>
+
+                <dd>
+                    A configurable hardware element used
+                    to implement combinational logic.
+                </dd>
+
+
+                <dt>FF — Flip-Flop</dt>
+
+                <dd>
+                    A sequential storage element used
+                    for registers, counters and state machines.
+                </dd>
+
+
+                <dt>DSP — Digital Signal Processing Block</dt>
+
+                <dd>
+                    Dedicated arithmetic hardware used for
+                    multiplication and related operations,
+                    where supported by the selected device.
+                </dd>
+
+
+                <dt>BRAM — Block RAM</dt>
+
+                <dd>
+                    Dedicated on-chip memory used for
+                    buffers, FIFOs and storage structures.
+                </dd>
+
+            </dl>
+
+            <div class="guide-code">
+                Utilization (%) = Used Resources / Available Resources × 100
+            </div>
+
+            <p>
+                A resource limit of 80% means that the
+                evaluated configuration should use no more
+                than 80% of the applicable available resource.
+            </p>
+
+            <p>
+                Default limits are 100%. Device-specific
+                controls are available only where applicable.
+                Native resource accounting may differ
+                between FPGA architectures.
+            </p>
+
+        </section>
+
+
+        <!-- PHYSICAL CONSTRAINTS -->
+
+        <section id="physical-constraints"
+                 class="panel guide-section">
+
+            <h2>07. Physical Constraints</h2>
+
+            <p>
+                Physical constraint files associate logical
+                RTL ports with physical FPGA pins and may
+                specify additional implementation properties.
+            </p>
+
+            <h3>Supported Formats</h3>
+
+            <ul>
+
+                <li>ECP5: Lattice Preference File (.lpf).</li>
+
+                <li>iCE40: Physical Constraint File (.pcf).</li>
+
+            </ul>
+
+            <h3>Analysis-Only Mode</h3>
+
+            <p>
+                When no physical constraint file is supplied,
+                the platform can perform unconstrained FPGA
+                implementation and evaluate timing and
+                resource utilization.
+            </p>
+
+            <p>
+                Bitstream generation is not authorized
+                in analysis-only mode.
+            </p>
+
+            <h3>Physical Constraints Provided</h3>
+
+            <p>
+                Supplying constraints allows the platform
+                to evaluate additional bitstream eligibility
+                requirements.
+            </p>
+
+            <div class="guide-warning">
+
+                Providing a constraint file does not
+                automatically establish correct pin assignments,
+                electrical compatibility, board compatibility
+                or safe hardware deployment.
+
+            </div>
+
+        </section>
+
+
+        <!-- ADVANCED SETTINGS -->
+
+        <section id="advanced-settings"
+                 class="panel guide-section">
+
+            <h2>08. Advanced Settings</h2>
+
+            <dl class="guide-definitions">
+
+                <dt>FPGA Package</dt>
+
+                <dd>
+                    The physical packaging and pin arrangement
+                    of the FPGA device. Leave empty to use the
+                    implementation tool's default where available.
+                    For physical boards, use the exact package.
+                </dd>
+
+
+                <dt>Speed Grade</dt>
+
+                <dd>
+                    A device timing classification used by
+                    the implementation tool. This control
+                    is exposed for ECP5 devices.
+                </dd>
+
+
+                <dt>DSP Mapping</dt>
+
+                <dd>
+                    Controls whether supported dedicated
+                    DSP hardware may be used during synthesis.
+                    Auto permits tool-controlled mapping.
+                    Disabled requests implementation without
+                    dedicated DSP mapping.
+                </dd>
+
+
+                <dt>Block RAM Mapping</dt>
+
+                <dd>
+                    Controls whether suitable memory structures
+                    may be mapped to dedicated block RAM resources.
+                </dd>
+
+
+                <dt>Placement Seed</dt>
+
+                <dd>
+                    Controls the initial randomization used
+                    by the placement and routing tool.
+                    Different seeds may produce different
+                    timing and routing results.
+                </dd>
+
+
+                <dt>Quick Exploration</dt>
+
+                <dd>
+                    Evaluates a focused subset of candidate
+                    hardware configurations to reduce runtime.
+                </dd>
+
+
+                <dt>Exhaustive Exploration</dt>
+
+                <dd>
+                    Explores a broader configuration space
+                    subject to the configured candidate and
+                    iteration limits. It does not guarantee
+                    a globally optimal implementation.
+                </dd>
+
+
+                <dt>Maximum Iterations</dt>
+
+                <dd>
+                    Limits the permitted exploration effort.
+                    Larger values may increase processing time.
+                </dd>
+
+            </dl>
+
+            <h3>Interface Defaults</h3>
+
+            <div class="guide-table-wrapper">
+
+                <table class="guide-table">
+
+                    <thead>
+
+                        <tr>
+                            <th>Parameter</th>
+                            <th>Default</th>
+                        </tr>
+
+                    </thead>
+
+                    <tbody>
+
+                        <tr>
+                            <td>Package</td>
+                            <td>Tool default</td>
+                        </tr>
+
+                        <tr>
+                            <td>Speed Grade</td>
+                            <td>Tool default</td>
+                        </tr>
+
+                        <tr>
+                            <td>DSP Mapping</td>
+                            <td>Auto, if supported</td>
+                        </tr>
+
+                        <tr>
+                            <td>BRAM Mapping</td>
+                            <td>Auto, if supported</td>
+                        </tr>
+
+                        <tr>
+                            <td>Placement Seed</td>
+                            <td>1</td>
+                        </tr>
+
+                        <tr>
+                            <td>Exploration Strategy</td>
+                            <td>Quick</td>
+                        </tr>
+
+                        <tr>
+                            <td>Maximum Iterations</td>
+                            <td>20</td>
+                        </tr>
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        </section>
+
+
+        <!-- EXECUTION WORKFLOW -->
+
+        <section id="execution"
+                 class="panel guide-section">
+
+            <h2>09. Execution Workflow</h2>
+
+            <ol class="guide-workflow">
+
+                <li>
+
+                    <strong>RTL Analysis</strong>
+
+                    <p>
+                        Extract the design hierarchy, logic
+                        structure, connectivity, fanout and
+                        clock-related information.
+                    </p>
+
+                </li>
+
+                <li>
+
+                    <strong>Functional Verification</strong>
+
+                    <p>
+                        Simulate the RTL using the supplied
+                        testbench when verification is enabled.
+                    </p>
+
+                </li>
+
+                <li>
+
+                    <strong>Synthesis and Technology Mapping</strong>
+
+                    <p>
+                        Convert the RTL into hardware cells
+                        suitable for the selected FPGA family.
+                    </p>
+
+                </li>
+
+                <li>
+
+                    <strong>Placement and Routing</strong>
+
+                    <p>
+                        Map hardware cells and connections
+                        onto the target FPGA architecture.
+                    </p>
+
+                </li>
+
+                <li>
+
+                    <strong>Design Space Exploration</strong>
+
+                    <p>
+                        Evaluate alternative permitted
+                        configurations when exploration is enabled.
+                    </p>
+
+                </li>
+
+                <li>
+
+                    <strong>Configuration Evaluation</strong>
+
+                    <p>
+                        Compare eligible candidates using
+                        timing, resources, requirements and
+                        verification results.
+                    </p>
+
+                </li>
+
+                <li>
+
+                    <strong>Finalization</strong>
+
+                    <p>
+                        Produce consolidated reports,
+                        visualizations and eligible artifacts.
+                    </p>
+
+                </li>
+
+            </ol>
+
+        </section>
+
+
+        <!-- RESULTS -->
+
+        <section id="results"
+                 class="panel guide-section">
+
+            <h2>10. Understanding Results</h2>
+
+            <dl class="guide-definitions">
+
+                <dt>Fmax</dt>
+
+                <dd>
+                    Estimated maximum operating frequency
+                    reported by the implementation timing
+                    analysis for a clock domain.
+                </dd>
+
+
+                <dt>Timing Margin</dt>
+
+                <dd>
+                    The difference between the required clock
+                    period and the estimated minimum clock period
+                    for the evaluated timing metric.
+                </dd>
+
+
+                <dt>Critical Path</dt>
+
+                <dd>
+                    A timing-limiting signal propagation path
+                    within the implemented hardware design.
+                </dd>
+
+
+                <dt>Baseline Configuration</dt>
+
+                <dd>
+                    The initial implementation used as a
+                    reference for comparing alternatives.
+                </dd>
+
+
+                <dt>Pareto Front</dt>
+
+                <dd>
+                    A set of non-dominated configurations
+                    representing trade-offs between competing
+                    evaluation objectives.
+                </dd>
+
+
+                <dt>Recommended Configuration</dt>
+
+                <dd>
+                    A configuration selected using the
+                    optimization objective and applicable
+                    eligibility requirements. Final acceptance
+                    requires additional verification.
+                </dd>
+
+
+                <dt>Waveform</dt>
+
+                <dd>
+                    A time-domain representation of signal
+                    values recorded during simulation.
+                </dd>
+
+
+                <dt>Bitstream</dt>
+
+                <dd>
+                    Device-specific configuration data used
+                    to configure an FPGA. Generated only when
+                    the platform's eligibility checks permit it.
+                </dd>
+
+            </dl>
+
+        </section>
+
+
+        <!-- LIMITATIONS -->
+
+        <section id="limitations"
+                 class="panel guide-section">
+
+            <h2>11. Engineering Limitations</h2>
+
+            <ul>
+
+                <li>
+                    Timing results are implementation estimates,
+                    not physical hardware measurements.
+                </li>
+
+                <li>
+                    Functional simulation does not constitute
+                    formal equivalence verification.
+                </li>
+
+                <li>
+                    Post-route functional simulation does not
+                    establish full timing signoff.
+                </li>
+
+                <li>
+                    Architecture visualizations represent
+                    logical netlist connectivity, not the
+                    complete physical routing fabric.
+                </li>
+
+                <li>
+                    Optimization is limited to the evaluated
+                    configuration space.
+                </li>
+
+                <li>
+                    A recommended configuration is not
+                    necessarily better for every application.
+                </li>
+
+                <li>
+                    Bitstream generation does not establish
+                    physical hardware deployment readiness.
+                </li>
+
+                <li>
+                    The platform does not automatically
+                    program physical FPGA devices.
+                </li>
+
+            </ul>
+
+        </section>
+
+
+        <!-- TROUBLESHOOTING -->
+
+        <section id="troubleshooting"
+                 class="panel guide-section">
+
+            <h2>12. Troubleshooting</h2>
+
+            <dl class="guide-definitions">
+
+                <dt>RTL parsing or synthesis failure</dt>
+
+                <dd>
+                    Check syntax, missing modules, unsupported
+                    language constructs and the top module name.
+                </dd>
+
+
+                <dt>Simulation failure</dt>
+
+                <dd>
+                    Check the testbench top module, signal
+                    connections, parameter compatibility and
+                    simulation termination conditions.
+                </dd>
+
+
+                <dt>Placement and routing failure</dt>
+
+                <dd>
+                    Check FPGA capacity, device selection,
+                    package settings and physical constraints.
+                </dd>
+
+
+                <dt>Timing requirements not satisfied</dt>
+
+                <dd>
+                    Review the critical path, consider alternative
+                    configurations or revise the target frequency
+                    if application requirements permit it.
+                </dd>
+
+
+                <dt>Bitstream unavailable</dt>
+
+                <dd>
+                    Review physical constraints, verification
+                    status, implementation artifacts and
+                    bitstream eligibility results.
+                </dd>
+
+
+                <dt>Toolchain unavailable</dt>
+
+                <dd>
+                    Verify that the OSS CAD Suite environment
+                    has been activated before starting
+                    the Flask application.
+                </dd>
+
+            </dl>
+
+        </section>
+
+    </div>
+
+</div>
+
+{% endblock %}

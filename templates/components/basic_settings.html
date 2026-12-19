@@ -1,0 +1,193 @@
+<div class="form-grid">
+
+    <div class="form-group">
+
+        <label for="fpga-family">
+            FPGA Family *
+            <span class="field-help"
+                  title="The FPGA architecture used for synthesis and implementation.">
+                ?
+            </span>
+        </label>
+
+        <select id="fpga-family"
+                class="form-control">
+
+            <option value="">
+                Select FPGA family
+            </option>
+
+        </select>
+
+        <span class="field-description">
+            Select the target FPGA architecture.
+        </span>
+
+    </div>
+
+
+    <div class="form-group">
+
+        <label for="fpga-device">
+            FPGA Device *
+            <span class="field-help"
+                  title="The specific FPGA model determines available hardware resources.">
+                ?
+            </span>
+        </label>
+
+        <select id="fpga-device"
+                class="form-control"
+                disabled>
+
+            <option value="">
+                Select family first
+            </option>
+
+        </select>
+
+        <span class="field-description">
+            Available models depend on the selected family.
+        </span>
+
+    </div>
+
+
+    <div class="form-group">
+
+        <label for="target-frequency">
+            Target Frequency (MHz) *
+            <span class="field-help"
+                  title="The desired operating clock frequency used for timing analysis.">
+                ?
+            </span>
+        </label>
+
+        <input type="number"
+               id="target-frequency"
+               class="form-control"
+               min="0.001"
+               step="any"
+               value="50">
+
+        <span class="field-description">
+            Desired operating clock frequency.
+        </span>
+
+    </div>
+
+
+    <div class="form-group">
+
+        <label for="optimization-goal">
+            Optimization Goal *
+            <span class="field-help"
+                  title="Determines how eligible configurations are evaluated and ranked.">
+                ?
+            </span>
+        </label>
+
+        <select id="optimization-goal"
+                class="form-control">
+
+            <option value="balanced">
+                Balanced
+            </option>
+
+            <option value="performance">
+                Performance
+            </option>
+
+            <option value="area">
+                Area
+            </option>
+
+        </select>
+
+        <span id="objective-description"
+              class="field-description">
+
+            Balance timing performance and hardware
+            resource utilization.
+
+        </span>
+
+    </div>
+
+</div>
+
+
+<div id="device-capabilities"
+     class="device-capabilities"
+     hidden>
+
+    <h3>Device Capabilities</h3>
+
+    <div class="capability-grid">
+
+        <div class="capability-item">
+
+            <span>DSP Resources</span>
+
+            <strong id="capability-dsp">-</strong>
+
+        </div>
+
+        <div class="capability-item">
+
+            <span>Block RAM</span>
+
+            <strong id="capability-bram">-</strong>
+
+        </div>
+
+        <div class="capability-item">
+
+            <span>Constraint Format</span>
+
+            <strong id="capability-constraints">-</strong>
+
+        </div>
+
+        <div class="capability-item">
+
+            <span>Bitstream Format</span>
+
+            <strong id="capability-bitstream">-</strong>
+
+        </div>
+
+    </div>
+
+    <p id="device-validation-note"
+       class="field-description field-spacing">
+    </p>
+
+</div>
+
+
+<div id="sample-settings-actions"
+     class="settings-actions"
+     hidden>
+
+    <button type="button"
+            id="restore-recommended-settings"
+            class="secondary-button">
+
+        Restore Recommended Settings
+
+    </button>
+
+    <span class="field-description">
+        Restore the selected sample's suggested
+        FPGA configuration.
+    </span>
+
+</div>
+
+
+<div id="basic-settings-error"
+     class="error-message"
+     role="alert"
+     hidden>
+</div>

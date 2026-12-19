@@ -1,0 +1,621 @@
+{% extends "base.html" %}
+
+{% block title %}
+Design Workspace | FPGA Optimization Platform
+{% endblock %}
+
+{% block content %}
+
+<section class="page-heading">
+
+    <div>
+        <div class="eyebrow">DESIGN WORKSPACE</div>
+
+        <h1>Configure Your FPGA Design</h1>
+
+        <p class="page-description">
+            Analyze RTL designs, evaluate FPGA implementation
+            metrics and explore improved hardware configurations.
+        </p>
+    </div>
+
+    <div class="status-indicator">
+        <span class="status-dot"></span>
+        Local Workspace
+    </div>
+
+</section>
+
+
+<div class="workspace-layout">
+
+    <div class="workspace-primary">
+
+        <!-- DESIGN INPUT -->
+
+        <section class="panel">
+
+            <div class="panel-heading">
+
+                <span class="section-number">01</span>
+
+                <div>
+                    <h2>Choose Your Design</h2>
+
+                    <p>
+                        Upload your own RTL design or select
+                        a built-in sample.
+                    </p>
+                </div>
+
+            </div>
+
+            <div class="panel-body">
+
+                <div class="source-selector">
+
+                    <button type="button"
+                            id="upload-source-button"
+                            class="source-option selected"
+                            aria-pressed="true">
+
+                        <strong>Upload RTL Design</strong>
+
+                        <span>
+                            Use your own Verilog or
+                            SystemVerilog files.
+                        </span>
+
+                    </button>
+
+                    <button type="button"
+                            id="sample-source-button"
+                            class="source-option"
+                            aria-pressed="false">
+
+                        <strong>Built-in Sample</strong>
+
+                        <span>
+                            Explore a predefined
+                            hardware design.
+                        </span>
+
+                    </button>
+
+                </div>
+
+
+                <!-- UPLOAD MODE -->
+
+                <div id="upload-design-panel">
+
+                    <div class="form-group">
+
+                        <label for="rtl-files">
+                            RTL Source Files *
+                        </label>
+
+                        <input type="file"
+                               id="rtl-files"
+                               name="rtl_files"
+                               class="file-input"
+                               accept=".v,.sv"
+                               multiple>
+
+                        <span class="field-description">
+                            Supported formats: .v and .sv.
+                            Select multiple files for
+                            hierarchical designs.
+                        </span>
+
+                    </div>
+
+                    <div id="rtl-file-list"
+                         class="file-list"
+                         aria-live="polite">
+                    </div>
+
+
+                    <div class="form-group field-spacing">
+
+                        <label for="upload-top-module">
+                            Top Module *
+                        </label>
+
+                        <input type="text"
+                               id="upload-top-module"
+                               class="form-control"
+                               placeholder="e.g. counter">
+
+                        <span class="field-description">
+                            Name of the main module
+                            to be synthesized.
+                        </span>
+
+                    </div>
+
+
+                    <div class="form-group field-spacing">
+
+                        <label for="testbench-file">
+                            Testbench (Optional)
+                        </label>
+
+                        <input type="file"
+                               id="testbench-file"
+                               class="file-input"
+                               accept=".v,.sv">
+
+                        <span class="field-description">
+                            Required for testbench-based
+                            functional verification.
+                        </span>
+
+                    </div>
+
+
+                    <div id="testbench-file-list"
+                         class="file-list"
+                         aria-live="polite">
+                    </div>
+
+
+                    <div id="testbench-module-group"
+                         class="form-group field-spacing"
+                         hidden>
+
+                        <label for="upload-testbench-top">
+                            Testbench Top Module *
+                        </label>
+
+                        <input type="text"
+                               id="upload-testbench-top"
+                               class="form-control"
+                               placeholder="e.g. counter_tb">
+
+                        <span class="field-description">
+                            Name of the module containing
+                            the simulation testbench.
+                        </span>
+
+                    </div>
+
+                </div>
+
+
+                <!-- SAMPLE MODE -->
+
+                <div id="sample-design-panel" hidden>
+
+                    <div class="form-group">
+
+                        <label for="sample-select">
+                            Select Sample Design *
+                        </label>
+
+                        <select id="sample-select"
+                                class="form-control">
+
+                            <option value="">
+                                Select a sample design
+                            </option>
+
+                        </select>
+
+                        <span class="field-description">
+                            Choose from beginner,
+                            intermediate and advanced
+                            hardware designs.
+                        </span>
+
+                    </div>
+
+
+                    <div id="sample-loading-message"
+                         class="field-description"
+                         role="status">
+                    </div>
+
+
+                    <div id="sample-details"
+                         class="sample-details"
+                         hidden>
+
+                        <div class="sample-heading">
+
+                            <h3 id="sample-name"></h3>
+
+                            <span id="sample-difficulty"
+                                  class="difficulty-label">
+                            </span>
+
+                        </div>
+
+                        <p id="sample-description"></p>
+
+                        <h4>Learning Objectives</h4>
+
+                        <ul id="sample-learning-objectives">
+                        </ul>
+
+                        <h4>RTL Source Files</h4>
+
+                        <div id="sample-rtl-files"
+                             class="file-list">
+                        </div>
+
+                        <h4>Testbench</h4>
+
+                        <div id="sample-testbench"
+                             class="file-list">
+                        </div>
+
+                        <div class="form-grid field-spacing">
+
+                            <div class="form-group">
+
+                                <label for="sample-top-module">
+                                    Top Module
+                                </label>
+
+                                <input type="text"
+                                       id="sample-top-module"
+                                       class="form-control"
+                                       readonly>
+
+                            </div>
+
+                            <div class="form-group">
+
+                                <label for="sample-testbench-top">
+                                    Testbench Top Module
+                                </label>
+
+                                <input type="text"
+                                       id="sample-testbench-top"
+                                       class="form-control"
+                                       readonly>
+
+                            </div>
+
+                        </div>
+
+
+                        <h4>Recommended Configuration</h4>
+
+                        <div id="sample-recommendations"
+                             class="recommendation-grid">
+                        </div>
+
+                        <h4>RTL Parameter Defaults</h4>
+
+                        <div id="sample-parameters"
+                             class="field-description">
+                        </div>
+
+                        <p class="field-description field-spacing">
+
+                            Recommended FPGA settings
+                            can be customized before
+                            running the analysis.
+
+                        </p>
+
+                    </div>
+
+                </div>
+
+
+                <div id="design-input-error"
+                     class="error-message"
+                     role="alert"
+                     hidden>
+                </div>
+
+            </div>
+
+        </section>
+
+
+        <!-- BASIC SETTINGS -->
+
+        <section class="panel">
+
+            <div class="panel-heading">
+
+                <span class="section-number">02</span>
+
+                <div>
+                    <h2>Basic Settings</h2>
+
+                    <p>
+                        Select the target FPGA, operating
+                        frequency and optimization goal.
+                    </p>
+                </div>
+
+            </div>
+
+            <div class="panel-body">
+
+                {% include "components/basic_settings.html" %}
+
+            </div>
+
+        </section>
+
+
+        <!-- OPTIONAL SETTINGS -->
+
+        <details class="panel collapsible-panel">
+
+            <summary class="panel-heading">
+
+                <span class="section-number">03</span>
+
+                <div class="heading-content">
+                    <h2>Optional Settings</h2>
+
+                    <p>
+                        Configure RTL parameters, resource
+                        limits and physical constraints.
+                    </p>
+                </div>
+
+                <span class="expand-icon"></span>
+
+            </summary>
+
+            <div class="panel-body">
+
+               {% include "components/optional_settings.html" %}
+
+            </div>
+
+        </details>
+
+
+        <!-- ADVANCED SETTINGS -->
+
+        <details class="panel collapsible-panel">
+
+            <summary class="panel-heading">
+
+                <span class="section-number">04</span>
+
+                <div class="heading-content">
+                    <h2>Advanced Settings</h2>
+
+                    <p>
+                        Fine-tune synthesis, placement,
+                        routing and exploration strategies.
+                    </p>
+                </div>
+
+                <span class="expand-icon"></span>
+
+            </summary>
+
+            <div class="panel-body">
+
+                {% include "components/advanced_settings.html" %}
+
+            </div>
+
+        </details>
+
+
+        <!-- EXECUTION -->
+
+        <section class="panel">
+
+            <div class="panel-heading">
+
+                <span class="section-number">05</span>
+
+                <div>
+                    <h2>Execution Settings</h2>
+
+                    <p>
+                        Configure analysis, verification
+                        and optimization execution.
+                    </p>
+                </div>
+
+            </div>
+
+            <div class="panel-body">
+
+                {% include "components/execution_settings.html" %}
+
+            </div>
+
+        </section>
+
+
+       <div class="execution-actions">
+
+    <p class="muted-text">
+
+        Validate your design configuration
+        before starting analysis.
+
+    </p>
+
+    <button type="button"
+            id="validate-configuration"
+            class="secondary-button">
+
+        Validate Configuration
+
+    </button>
+
+    <button type="button"
+            id="run-analysis"
+            class="primary-button"
+            disabled>
+
+        Run Analysis and Optimization
+
+    </button>
+
+</div>
+
+    </div>
+
+
+    <!-- WORKSPACE SIDEBAR -->
+
+    <aside class="workspace-sidebar">
+
+        <section class="panel sidebar-panel">
+
+            <h3>Configuration Summary</h3>
+
+            <div class="summary-row">
+                <span>Design</span>
+                <strong id="summary-design">
+                    Not selected
+                </strong>
+            </div>
+
+            <div class="summary-row">
+                <span>RTL files</span>
+                <strong id="summary-rtl-count">0</strong>
+            </div>
+
+            <div class="summary-row">
+                <span>Top module</span>
+                <strong id="summary-top-module">
+                    Not selected
+                </strong>
+            </div>
+
+            <div class="summary-row">
+                <span>Testbench</span>
+                <strong id="summary-testbench">
+                    Not selected
+                </strong>
+            </div>
+
+            <div class="summary-row">
+                <span>FPGA family</span>
+                <strong id="summary-family">
+                    Not selected
+                </strong>
+            </div>
+
+            <div class="summary-row">
+                <span>Device</span>
+                <strong id="summary-device">
+                    Not selected
+                </strong>
+            </div>
+
+            <div class="summary-row">
+                <span>Target frequency</span>
+                <strong id="summary-frequency">
+                    Not configured
+                </strong>
+            </div>
+
+            <div class="summary-row">
+                <span>Optimization goal</span>
+                <strong id="summary-objective">
+                    Not configured
+                </strong>
+            </div>
+
+        </section>
+
+
+        <section class="panel sidebar-panel">
+
+            <h3>Supported FPGA Families</h3>
+
+            <div class="device-item">
+                <strong>Lattice ECP5</strong>
+                <span>4 supported models</span>
+            </div>
+
+            <div class="device-item">
+                <strong>Lattice iCE40</strong>
+                <span>9 supported models</span>
+            </div>
+
+        </section>
+
+
+        <section class="panel sidebar-panel">
+
+            <h3>Analysis Workflow</h3>
+
+            <ol class="workflow-list">
+
+                <li>RTL analysis</li>
+
+                <li>Functional verification (optional)</li>
+
+                <li>Synthesis</li>
+
+                <li>FPGA implementation</li>
+
+                <li>Design space exploration (optional)</li>
+
+                <li>Configuration evaluation</li>
+
+                <li>Final reports and artifacts</li>
+
+            </ol>
+
+        </section>
+
+
+        <div class="information-panel">
+
+            <h3>Implementation Note</h3>
+
+            <p>
+                Designs without physical constraints
+                operate in analysis-only mode.
+
+                Bitstream generation requires successful
+                verification and eligibility assessment.
+            </p>
+
+        </div>
+
+    </aside>
+
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+
+<script
+    src="{{ url_for('static', filename='js/workspace.js') }}"
+    defer>
+</script>
+
+<script
+    src="{{ url_for('static', filename='js/basic_settings.js') }}"
+    defer>
+</script>
+
+<script
+    src="{{ url_for('static', filename='js/advanced_settings.js') }}"
+    defer>
+</script>
+
+<script
+    src="{{ url_for('static', filename='js/execution_settings.js') }}"
+    defer>
+</script>
+
+<script
+    src="{{ url_for('static', filename='js/run_submission.js') }}"
+    defer>
+</script>
+
+{% endblock %}
