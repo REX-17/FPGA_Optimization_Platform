@@ -6,7 +6,9 @@ from flask import (
     abort
 )
 import json
+import re
 from pathlib import Path
+from flask import make_response
 
 from samples.sample_manager import (
     list_samples,
@@ -293,7 +295,142 @@ def run_results(run_id):
         "visualization": read_run_report(root, "stage3/latest_visualization_report.json"),
         "exports": read_run_report(root, "stage3/latest_export.json"),
     }
-    return render_template("results.html", active_page="results", run_id=run_id, session=session, reports=reports)
+    visualizations = indexed_visualizations(root)
+    return render_template("results.html", active_page="results", run_id=run_id, session=session, reports=reports, visualizations=visualizations)
+
+
+def indexed_visualizations(root):
+    report = read_run_report(root, "stage3/latest_visualization_report.json") or {}
+    artifacts = report.get("visualization_artifacts", {})
+    result = []
+    if not isinstance(artifacts, dict):
+        return result
+    for key, record in artifacts.items():
+        if not isinstance(record, dict) or not isinstance(record.get("path"), str):
+            continue
+        path = Path(record["path"])
+        if not path.is_absolute():
+            path = root / path
+        try:
+            path = path.resolve(strict=True)
+            if root not in path.parents or not path.is_file():
+                continue
+            if record.get("sha256"):
+                from finalization.artifact_manager import validate_artifact_record
+                validate_artifact_record(record, root)
+        except (OSError, ValueError, KeyError, RuntimeError):
+            continue
+        suffix = path.suffix.lower()
+        if suffix not in (".svg", ".html", ".htm"):
+            continue
+        result.append({"key": str(key), "title": str(key).replace("/", " · ").replace("_", " ").title(), "kind": "svg" if suffix == ".svg" else "html"})
+    return result
+
+
+def _visualization_record(root, artifact_key):
+    # Exact lookup in the run's generated visualization report; URL input is never a path.
+    report = read_run_report(root, "stage3/latest_visualization_report.json") or {}
+    artifacts = report.get("visualization_artifacts", {})
+    record = artifacts.get(artifact_key) if isinstance(artifacts, dict) else None
+    if not isinstance(record, dict) or not isinstance(record.get("path"), str):
+        return None
+    path = Path(record["path"])
+    if not path.is_absolute():
+        path = root / path
+    try:
+        path = path.resolve(strict=True)
+        if root not in path.parents or not path.is_file():
+            return None
+        if record.get("sha256"):
+            from finalization.artifact_manager import validate_artifact_record
+            validate_artifact_record(record, root)
+    except (OSError, ValueError, KeyError, RuntimeError):
+        return None
+    if path.suffix.lower() not in (".svg", ".html", ".htm"):
+        return None
+    return path
+
+
+@gui_blueprint.get("/runs/<run_id>/visualizations/<path:artifact_key>")
+def run_visualization(run_id, artifact_key):
+    try:
+        _, root = run_output_directory(run_id)
+    except SessionError:
+        abort(404)
+    path = _visualization_record(root, artifact_key)
+    if path is None:
+        abort(404)
+    is_html = path.suffix.lower() in (".html", ".htm")
+    response = make_response(send_file(path, mimetype="text/html" if is_html else "image/svg+xml", as_attachment=request.args.get("download") == "1", download_name=path.name, conditional=True))
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    if is_html:
+        response.headers["Content-Security-Policy"] = "default-src 'none'; sandbox allow-scripts; script-src 'unsafe-inline' 'unsafe-eval' data:; style-src 'unsafe-inline' data:; img-src data: blob:; font-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"
+    else:
+        response.headers["Content-Security-Policy"] = "default-src 'none'; sandbox"
+    return response
+
+
+@gui_blueprint.get("/api/runs/<run_id>/device-view")
+def run_device_view(run_id):
+    try:
+        session, root = run_output_directory(run_id)
+    except SessionError:
+        return jsonify({"status": "UNAVAILABLE", "message": "Run session not found."}), 404
+    report = read_run_report(root, "latest_stage2_report.json") or {}
+    baseline = report.get("baseline_summary", {})
+    preserved = baseline.get("preserved_artifacts", {}) if isinstance(baseline, dict) else {}
+    record = preserved.get("routed_netlist") if isinstance(preserved, dict) else None
+    utilization = baseline.get("physical_resources", {}).get("native_utilization", {}) if isinstance(baseline, dict) else {}
+    if not isinstance(record, dict) or not isinstance(record.get("path"), str):
+        return jsonify({"status": "UNAVAILABLE", "message": "The run report does not index a routed nextpnr netlist."})
+    try:
+        from finalization.artifact_manager import validate_artifact_record
+        record = validate_artifact_record(record, root)
+        with Path(record["path"]).open("r", encoding="utf-8") as stream:
+            netlist = json.load(stream)
+    except (OSError, ValueError, KeyError, json.JSONDecodeError):
+        return jsonify({"status": "UNAVAILABLE", "message": "The indexed placement artifact is missing or failed integrity validation."})
+    placements = []
+    resources = {"LUT": 0, "Flip-flop": 0, "DSP": 0, "BRAM": 0}
+    modules = netlist.get("modules", {}) if isinstance(netlist, dict) else {}
+    for module in modules.values() if isinstance(modules, dict) else []:
+        cells = module.get("cells", {}) if isinstance(module, dict) else {}
+        for name, cell in cells.items() if isinstance(cells, dict) else []:
+            attrs = cell.get("attributes", {}) if isinstance(cell, dict) else {}
+            bel = attrs.get("NEXTPNR_BEL", "")
+            match = re.fullmatch(r"X(\d+)/Y(\d+)/(.+)", str(bel))
+            if not match:
+                continue
+            cell_type = str(cell.get("type", "unknown"))
+            category = "Logic"
+            if cell_type in ("ICESTORM_LC", "TRELLIS_COMB"):
+                category = "LUT"
+                resources["LUT"] += 1
+                params = cell.get("parameters", {})
+                if cell_type == "ICESTORM_LC" and isinstance(params, dict) and str(params.get("DFF_ENABLE", "0")).strip("0"):
+                    resources["Flip-flop"] += 1
+            elif cell_type in ("SB_DFF", "SB_DFFE", "TRELLIS_FF", "TRELLIS_DPR16X4"):
+                category = "Flip-flop"
+                resources["Flip-flop"] += 1
+            elif cell_type in ("SB_MAC16", "MULT18X18D"):
+                category = "DSP"
+                resources["DSP"] += 1
+            elif cell_type in ("ICESTORM_RAM", "SB_RAM40_4K", "DP16KD"):
+                category = "BRAM"
+                resources["BRAM"] += 1
+            placements.append({"x": int(match.group(1)), "y": int(match.group(2)), "bel": match.group(3), "cell": str(name), "type": cell_type, "category": category})
+    if not placements:
+        return jsonify({"status": "UNAVAILABLE", "message": "No placed BEL coordinates were found in the indexed nextpnr netlist. No synthetic grid is shown."})
+    safe_utilization = {}
+    if isinstance(utilization, dict):
+        for name, values in utilization.items():
+            if isinstance(values, dict) and all(isinstance(values.get(k), (int, float)) for k in ("used", "available", "remaining")):
+                safe_utilization[str(name)] = {k: values[k] for k in ("used", "available", "remaining")} | ({"utilization_percent": values["utilization_percent"]} if isinstance(values.get("utilization_percent"), (int, float)) else {})
+    response = jsonify({"status": "AVAILABLE", "family": (session.get("target") or {}).get("family"), "device": (session.get("target") or {}).get("device"), "placements": placements, "resource_counts": resources, "resource_utilization": safe_utilization, "routing_paths": "UNAVAILABLE: route strings do not provide validated physical routing coordinates in this view."})
+    if request.args.get("download") == "1":
+        response.headers["Content-Disposition"] = f'attachment; filename="{run_id}-placement.json"'
+    response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 def indexed_run_artifacts(root):

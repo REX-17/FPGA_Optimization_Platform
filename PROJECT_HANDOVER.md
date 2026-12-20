@@ -1057,7 +1057,17 @@ Completed release-preparation items:
 - Stage 3.6.6 Artifact Downloads: Completed; indexed download and path rejection passed.
 - Stage 3.6.7 Final GUI Validation: Automated validation and Stage 3.7 native Chrome visual checks completed.
 - Stage 3.7 Complete System Integration and Testing: Completed; see `outputs/stage37_validation_report.json`.
-- Stage 3.8 Documentation and Release Preparation: Completed; GitHub publication is pending explicit approval.
+- Stage 3.8 Documentation and Release Preparation: Completed; initial release published to GitHub before Stage 3.9.
+
+## Stage 3.9 — Final Visualization and GUI Enhancement
+
+Completed as a focused GUI enhancement on 20 December 2026. The Results Dashboard now embeds report-indexed RTL, mapped and routed architecture SVGs, and available generated performance plots and simulation waveforms. SVG content is rendered through image elements; interactive HTML visualizations are hosted in sandboxed iframes. Artifact endpoints accept an exact key from the run visualization report, resolve within that run's output root, and verify artifact integrity when hashes are present. Dashboard templates no longer display raw artifact filesystem paths or full reports containing those paths.
+
+The FPGA Device View reads the actual routed netlist referenced by the per-run Stage 2 report and verifies its integrity. It presents only occupied nextpnr BELs with parsed X/Y placement coordinates, resource utilization from the genuine PNR report, and derived counts of placed primitive cells. Zoom, pan, reset, fullscreen and placement JSON download are provided. The view does not synthesize a full device floorplan from sparse placement records. Empty sites and physical routing paths remain unavailable unless reliable coordinate data exists. Runs with missing reports, invalid artifact records, or no recognized placement coordinates show an explicit unavailable state. Support uses the same `NEXTPNR_BEL` coordinate pattern for iCE40 and ECP5; device-specific capacity is shown only when the run report supplies it. The application does not claim verified placement coverage across every registered device model without a genuine implementation run for that target.
+
+Focused Stage 3.9 validation completed with Python 3.13 and the OSS CAD Suite environment. `gui/routes.py` compiled successfully. Flask test-client checks rendered the Results Dashboard for an existing genuine ECP5 run, served its architecture SVG and performance plot, confirmed the HTML plot CSP includes a sandbox, verified placement JSON download headers, and rejected unindexed visualization keys and traversal-shaped URLs. The genuine iCE40 HX8K run returned 24 BEL placements; the genuine ECP5 LFE5U-45F run returned 53. Device resource counts came from the actual routed netlists and utilization summaries. The registry still contains 9 iCE40 and 4 ECP5 models (13 total). No pipeline suite was repeated. The placement parser accepts both observed family formats; all-model capacity and placement behavior remains conditional on a genuine run report for each model. `git diff --check` passed. Known platform limitations remain: intermittent `ecppack` failures, conditional bitstream eligibility, no formal equivalence proof, no physical hardware validation, and no automatic programming/deployment.
+
+Stage 3.9 has not been committed or pushed. Cloud deployment has not started.
 
 # 24. Development Transition Notes
 

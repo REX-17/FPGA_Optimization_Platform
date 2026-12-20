@@ -6,7 +6,7 @@ This is a final-year Electronics and Communication Engineering project. It wraps
 
 ## Project status
 
-Stages 1, 2 and 3 (including system integration and GUI) are implemented. Stage 3.7 validation and Stage 3.8 release preparation completed on 20 December 2026. GitHub publication is pending explicit approval. See [PROJECT_HANDOVER.md](PROJECT_HANDOVER.md) for detailed history. The local Stage 3.7 evidence is recorded in `outputs/stage37_validation_report.json` (the `outputs/` directory is intentionally excluded from source releases).
+Stages 1, 2 and 3 (including system integration and GUI) are implemented. Stage 3.7 validation and Stage 3.8 release preparation completed on 20 December 2026, and the initial release was published to GitHub. Stage 3.9 adds embedded artifact visualizations and a verified nextpnr placement view; this focused enhancement remains local and unpublished. See [PROJECT_HANDOVER.md](PROJECT_HANDOVER.md) for detailed history. The local Stage 3.7 evidence is recorded in `outputs/stage37_validation_report.json` (the `outputs/` directory is intentionally excluded from source releases).
 
 ## Capabilities
 
@@ -212,6 +212,10 @@ The active built-in sample library is `samples/` and is used by the GUI. The old
 Keep the release source to application packages, `samples/`, `tests/`, templates/static files, entry points, `README.md`, `PROJECT_HANDOVER.md`, `requirements.txt`, `.gitignore` and setup/launch scripts. Exclude `.git/`, `outputs/`, Python caches, local virtual environments, logs, temporary files, local environment files and credentials. The existing `.gitignore` enforces these exclusions for Git; do not bundle user-generated outputs when preparing a manual archive.
 
 ## Limitations and safety
+
+### Stage 3.9 visualizations
+
+The Results Dashboard embeds report-indexed RTL and implementation architecture SVGs and generated performance/waveform views where the run produced them. The FPGA Device View displays occupied BEL coordinates parsed from an integrity-checked nextpnr routed netlist, alongside resource capacity and occupancy reported by the implementation pipeline. It does not invent unused device sites or route traces. Physical routing overlays are unavailable unless validated routing coordinates are provided by the tool output. Interactive plots are isolated in sandboxed frames; SVG files are rendered as images. A device view is explicitly marked unavailable when verified placement coordinates or report data are missing.
 
 - Only the 13 listed Lattice ECP5/iCE40 models are registered. Other vendors, boards and device variants are unsupported.
 - RTL support is bounded by Yosys and Icarus Verilog language and primitive support. Arbitrary RTL rewriting and architecture generation are not performed.
