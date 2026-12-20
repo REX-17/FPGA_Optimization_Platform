@@ -2,6 +2,7 @@ import json
 import os
 import shutil
 import subprocess
+import signal
 import sys
 import threading
 
@@ -449,6 +450,12 @@ def execute_worker(run_id, prepared):
 
     ]
 
+    try:
+        timeout_seconds = max(0, int(os.environ.get("FPGA_RUN_TIMEOUT_SECONDS", "0")))
+    except ValueError:
+        timeout_seconds = 0
+    timed_out = threading.Event()
+
     with prepared["log_file"].open(
         "w",
         encoding="utf-8"
@@ -476,9 +483,25 @@ def execute_worker(run_id, prepared):
 
             bufsize=1,
 
-            shell=False
+            shell=False,
+            start_new_session=(os.name == "posix")
 
         ) as process:
+
+            timer = None
+            if timeout_seconds:
+                def terminate_worker_group():
+                    timed_out.set()
+                    try:
+                        if os.name == "posix":
+                            os.killpg(process.pid, signal.SIGKILL)
+                        else:
+                            process.kill()
+                    except OSError:
+                        pass
+                timer = threading.Timer(timeout_seconds, terminate_worker_group)
+                timer.daemon = True
+                timer.start()
 
             try:
 
@@ -502,6 +525,12 @@ def execute_worker(run_id, prepared):
                 process.wait()
 
                 raise
+            finally:
+                if timer is not None:
+                    timer.cancel()
+
+    if timed_out.is_set():
+        raise PipelineControllerError(f"Backend exceeded the configured {timeout_seconds}-second execution limit.")
 
     if return_code != 0:
 

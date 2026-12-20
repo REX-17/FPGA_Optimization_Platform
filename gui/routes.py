@@ -8,7 +8,7 @@ from flask import (
 import json
 import re
 from pathlib import Path
-from flask import make_response
+from flask import make_response, current_app
 
 from samples.sample_manager import (
     list_samples,
@@ -821,6 +821,12 @@ def create_analysis_run():
             )
 
         source = design.get("source")
+
+        if current_app.config.get("FPGA_PUBLIC_MODE"):
+            if source != "BUILT_IN_SAMPLE":
+                raise InputValidationError("Public hosted mode accepts trusted built-in samples only.")
+            if request.files:
+                raise InputValidationError("File uploads are disabled in public hosted mode.")
 
         if source == "BUILT_IN_SAMPLE":
 

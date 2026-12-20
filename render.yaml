@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: fpga-optimization-platform
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    envVars:
+      - key: FPGA_PUBLIC_MODE
+        value: "true"
+      - key: FPGA_MAX_CONTENT_LENGTH
+        value: "1048576"
+      - key: FPGA_QUEUE_LIMIT
+        value: "1"
+      - key: FPGA_RUN_TIMEOUT_SECONDS
+        value: "300"
+      - key: PYTHONUNBUFFERED
+        value: "1"

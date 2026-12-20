@@ -228,6 +228,12 @@ The Results Dashboard embeds report-indexed RTL and implementation architecture 
 - Flask's built-in server is intended for local development. Do not expose it publicly without a separate security review.
 - Run directories provide output isolation and traceability, not a security sandbox. Execution state is process-local and does not promise recovery after a server restart.
 
+## Render deployment (public sample-only mode)
+
+The repository includes `Dockerfile` and `render.yaml` for a free Render Web Service. In Render, create a **Blueprint Instance** from this repository and review the generated service before creation. The blueprint builds Linux Python 3.13, Graphviz and the SHA-256-pinned Linux OSS CAD Suite. It sets the health check to `/api/health`; Render supplies `PORT` automatically.
+
+The public service enables `FPGA_PUBLIC_MODE=true`: only registered built-in samples are accepted, and all RTL, testbench and constraint uploads are rejected by the server. The queue allows one waiting run, active worker capacity is one, and each backend run has a 300-second limit. The container also applies process and per-file size limits. Run data is temporary and may be lost when Render restarts or redeploys the service. Do not turn off public mode or expose uploaded-design execution without adding a real OS/container sandbox, network isolation and stronger storage quotas. Local Windows mode leaves this restriction disabled and retains the existing upload workflow.
+
 ## License and release
 
 No project license has been declared in this repository. Do not assume permission to redistribute the project or bundled assets until licensing is reviewed. GitHub commit/push and publication of a final release require explicit approval.

@@ -1067,7 +1067,13 @@ The FPGA Device View reads the actual routed netlist referenced by the per-run S
 
 Focused Stage 3.9 validation completed with Python 3.13 and the OSS CAD Suite environment. `gui/routes.py` compiled successfully. Flask test-client checks rendered the Results Dashboard for an existing genuine ECP5 run, served its architecture SVG and performance plot, confirmed the HTML plot CSP includes a sandbox, verified placement JSON download headers, and rejected unindexed visualization keys and traversal-shaped URLs. The genuine iCE40 HX8K run returned 24 BEL placements; the genuine ECP5 LFE5U-45F run returned 53. Device resource counts came from the actual routed netlists and utilization summaries. The registry still contains 9 iCE40 and 4 ECP5 models (13 total). No pipeline suite was repeated. The placement parser accepts both observed family formats; all-model capacity and placement behavior remains conditional on a genuine run report for each model. `git diff --check` passed. Known platform limitations remain: intermittent `ecppack` failures, conditional bitstream eligibility, no formal equivalence proof, no physical hardware validation, and no automatic programming/deployment.
 
-Stage 3.9 has not been committed or pushed. Cloud deployment has not started.
+Stage 3.9 was committed as `e632c51` (`Add interactive FPGA device view and integrated visualizations`) and pushed to `origin/main`. Cloud deployment has not started.
+
+## Render deployment preparation
+
+Added a minimal Docker and Render Blueprint configuration using Python 3.13, Graphviz and the official Linux OSS CAD Suite release pinned by SHA-256. Gunicorn binds to `0.0.0.0:$PORT`; `/api/health` is configured as the health check. Public mode server-side accepts only registered built-in samples, rejects all uploads, sets a one-waiting-run queue, caps each backend execution at 300 seconds, and applies process and per-file limits. Local mode remains unrestricted by the public-mode upload gate and keeps its prior content size limit. No Render service has been provisioned and no public deployment has been started.
+
+Deployment configuration validation is limited to Python compilation and Flask test-client checks for mode, upload rejection, queue policy and health route; the FPGA pipeline suites are not repeated. The container includes the pinned upstream archive and has not been deployed to Render. Render’s temporary disk is not persistent; generated run artifacts can be lost on restart or redeploy. Public service remains restricted to trusted sample inputs until stronger execution isolation and storage controls are added.
 
 # 24. Development Transition Notes
 

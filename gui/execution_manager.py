@@ -1,4 +1,5 @@
 import threading
+import os
 import traceback
 
 from concurrent.futures import ThreadPoolExecutor
@@ -127,6 +128,13 @@ def cleanup_completed_run(run_id, future):
 def submit_run(run_id):
 
     with EXECUTION_LOCK:
+
+        try:
+            queue_limit = max(0, int(os.environ.get("FPGA_QUEUE_LIMIT", "0")))
+        except ValueError:
+            queue_limit = 0
+        if queue_limit and len(RUN_FUTURES) >= MAX_CONCURRENT_RUNS + queue_limit:
+            raise ExecutionManagerError("The hosted execution queue is full. Please try again later.")
 
         if run_id in RUN_FUTURES:
 
