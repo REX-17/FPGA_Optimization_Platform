@@ -17,7 +17,9 @@ from optimization.candidate_generator import (
 
 from optimization.configuration_selector import (
     load_latest_optimization_report,
-    get_selection_options
+    get_selection_options,
+    get_automatic_primary_option,
+    validate_selection_provenance
 )
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -215,6 +217,17 @@ def load_latest_selection_report():
             key
         )
 
+    for key, default in [
+        ("selection_method", "MANUAL_CLI"),
+        ("automatic_selection_authorized", False)
+    ]:
+        if key in pointer:
+            require_match(
+                pointer[key],
+                report.get(key, default),
+                key
+            )
+
     return report
 
 def validate_selection_report(selection_report):
@@ -262,6 +275,10 @@ def validate_selection_report(selection_report):
         optimization_report
     )
 
+    selection_method = validate_selection_provenance(
+        selection_report
+    )
+
     require_match(
 
         selection_report[
@@ -295,7 +312,9 @@ def validate_selection_report(selection_report):
 
         "SKIPPED_BY_USER",
 
-        "NO_CONFIGURATIONS_AVAILABLE"
+        "NO_CONFIGURATIONS_AVAILABLE",
+
+        "NO_AUTOMATIC_SELECTION_AVAILABLE"
     ]:
 
         require_match(
@@ -329,6 +348,21 @@ def validate_selection_report(selection_report):
             "Unconfirmed candidate ID"
         )
 
+        if status == "NO_AUTOMATIC_SELECTION_AVAILABLE":
+
+            if selection_method != "AUTOMATIC_PRIMARY_RECOMMENDATION":
+                raise ValueError(
+                    "No automatic selection report has invalid provenance."
+                )
+
+            if get_automatic_primary_option(
+                optimization_report
+            ) is not None:
+                raise ValueError(
+                    "Automatic selection was omitted despite an eligible "
+                    "primary recommendation."
+                )
+
         return False
 
     if status != "SELECTION_CONFIRMED":
@@ -337,7 +371,10 @@ def validate_selection_report(selection_report):
             "Configuration selection is incomplete."
         )
 
-    if selection_report["user_confirmed"] is not True:
+    if (
+        selection_method == "MANUAL_CLI"
+        and selection_report["user_confirmed"] is not True
+    ):
 
         raise ValueError(
             "Configuration selection is not confirmed."
@@ -374,6 +411,31 @@ def validate_selection_report(selection_report):
 
         "Selected verification option"
     )
+
+    if selection_method == "AUTOMATIC_PRIMARY_RECOMMENDATION":
+
+        automatic_option = get_automatic_primary_option(
+            optimization_report
+        )
+
+        if automatic_option is None:
+            raise ValueError(
+                "Automatic selection has no eligible primary recommendation."
+            )
+
+        require_match(
+            selected_id,
+            optimization_report["primary_selection"][
+                "selected_candidate_id"
+            ],
+            "Primary candidate identity"
+        )
+
+        require_match(
+            selected_option,
+            automatic_option,
+            "Authorized primary recommendation"
+        )
 
     return True
 
@@ -1193,6 +1255,14 @@ def recover_configuration(selection_report=None):
         "user_confirmed": selection_report[
             "user_confirmed"
         ],
+
+        "selection_method": selection_report.get(
+            "selection_method", "MANUAL_CLI"
+        ),
+
+        "automatic_selection_authorized": selection_report.get(
+            "automatic_selection_authorized", False
+        ),
 
         "configuration_type": None,
 

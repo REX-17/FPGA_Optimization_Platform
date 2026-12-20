@@ -26,12 +26,28 @@ from finalization.artifact_manager import (
 )
 
 
-WORKSPACE_ROOT = (
-    PROJECT_ROOT
-    / "outputs"
-    / "deployment_integration_validation"
-    / "validation_jlh_v_ai"
-)
+def get_eligible_validation_workspace():
+    report_path = (
+        PROJECT_ROOT
+        / "outputs"
+        / "deployment_integration_validation_report.json"
+    )
+    report = json.loads(report_path.read_text(encoding="utf-8"))
+    workspace = Path(report["workspace"]).resolve()
+    allowed_root = (
+        PROJECT_ROOT / "outputs" / "deployment_integration_validation"
+    ).resolve()
+    if (
+        allowed_root not in workspace.parents
+        or not all((workspace / family).is_dir() for family in ("ECP5", "iCE40"))
+    ):
+        raise ValueError(
+            "Latest deployment validation workspace is missing or outside outputs."
+        )
+    return workspace
+
+
+WORKSPACE_ROOT = get_eligible_validation_workspace()
 
 REPORT_PATH = (
     PROJECT_ROOT

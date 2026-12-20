@@ -35,12 +35,15 @@ def check_iverilog():
     print(result.stdout.splitlines()[0])
 
 
-def get_testbench():
+def get_testbench(testbench_path=None):
 
-    user_input = input(
-        "\nEnter testbench path "
-        "(press Enter to skip simulation): "
-    ).strip().strip('"')
+    if testbench_path is None:
+        user_input = input(
+            "\nEnter testbench path "
+            "(press Enter to skip simulation): "
+        ).strip().strip('"')
+    else:
+        user_input = str(testbench_path).strip().strip('"')
 
     if not user_input:
         return None

@@ -563,7 +563,9 @@ def evaluate_acceptance(
     resource_status,
     reproducibility_status,
     improvement_status,
-    report_consistency_status
+    report_consistency_status,
+    selection_method="MANUAL_CLI",
+    automatic_selection_authorized=False
 ):
 
     reasons = []
@@ -581,7 +583,8 @@ def evaluate_acceptance(
     if (
         selection_status in [
             "NO_CONFIGURATIONS_AVAILABLE",
-            "SKIPPED_BY_USER"
+            "SKIPPED_BY_USER",
+            "NO_AUTOMATIC_SELECTION_AVAILABLE"
         ]
         and user_confirmed is False
     ):
@@ -594,9 +597,20 @@ def evaluate_acceptance(
             ]
         }
 
+    manual_selection = (
+        selection_method == "MANUAL_CLI"
+        and automatic_selection_authorized is False
+        and user_confirmed is True
+    )
+    automatic_selection = (
+        selection_method == "AUTOMATIC_PRIMARY_RECOMMENDATION"
+        and automatic_selection_authorized is True
+        and user_confirmed is False
+    )
+
     if (
         selection_status != "SELECTION_CONFIRMED"
-        or user_confirmed is not True
+        or not (manual_selection or automatic_selection)
     ):
 
         return {
@@ -848,6 +862,14 @@ def determine_final_acceptance(
         "user_confirmed": source[
             "user_confirmed"
         ],
+
+        "selection_method": source.get(
+            "selection_method", "MANUAL_CLI"
+        ),
+
+        "automatic_selection_authorized": source.get(
+            "automatic_selection_authorized", False
+        ),
 
         "configuration_recovery_status":
             "NOT_PERFORMED",
@@ -1328,7 +1350,15 @@ def finalize_acceptance(report):
 
         report_consistency_status=report[
             "report_consistency_status"
-        ]
+        ],
+
+        selection_method=report.get(
+            "selection_method", "MANUAL_CLI"
+        ),
+
+        automatic_selection_authorized=report.get(
+            "automatic_selection_authorized", False
+        )
     )
 
     report["final_acceptance_status"] = (

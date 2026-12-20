@@ -1,0 +1,9 @@
+# Keep historical duplicate assets in the working/repository tree, but omit
+# them and generated reports from source release archives.
+/fpga_sample_rtl/** export-ignore
+/fpga_sample_rtl.zip export-ignore
+/project_structure.txt export-ignore
+/outputs/** export-ignore
+/.venv/** export-ignore
+**/__pycache__/** export-ignore
+*.pyc export-ignore

@@ -6,9 +6,35 @@ venv/
 .env
 .env.local
 .env.*.local
+.env*
+
+# Editors and operating system metadata
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Additional caches, build output, and local credentials
+.mypy_cache/
+.ruff_cache/
+htmlcov/
+*.egg-info/
+build/
+dist/
+*.pem
+*.p12
+*.pfx
+*.key
+credentials*.json
+secrets*.json
 
 # Generated run artifacts and temporary files
 *.log
 *.tmp
 *.vcd
 .pytest_cache/
+
+# Duplicate legacy sample archive and generated workspace inventory
+/fpga_sample_rtl.zip
+/project_structure.txt

@@ -57,6 +57,9 @@ function updateVerificationAvailability() {
 
     previousTestbenchIdentity = identity;
 
+    executionElements.dutInstanceSetting.hidden =
+        !available || !checkbox.checked;
+
     executionElements.verificationAvailability
         .textContent = available
 
@@ -172,10 +175,21 @@ function collectWorkspaceConfiguration() {
                 executionElements
                     .functionalVerification.checked,
 
+            dut_instance:
+
+                executionElements.functionalVerification.checked
+                    ? executionElements.dutInstance.value.trim()
+                    : null,
+
             run_design_exploration:
 
                 executionElements
-                    .designExploration.checked
+                    .designExploration.checked,
+
+            automatic_selection_authorized:
+
+                executionElements.designExploration.checked &&
+                executionElements.automaticSelectionAuthorization.checked
 
         }
 
@@ -472,6 +486,30 @@ function initializeExecutionSettings() {
                 "run-design-exploration"
             ),
 
+        automaticSelectionOption:
+
+            document.getElementById(
+                "automatic-selection-option"
+            ),
+
+        automaticSelectionAuthorization:
+
+            document.getElementById(
+                "automatic-selection-authorized"
+            ),
+
+        dutInstanceSetting:
+
+            document.getElementById(
+                "dut-instance-setting"
+            ),
+
+        dutInstance:
+
+            document.getElementById(
+                "dut-instance-path"
+            ),
+
         validationMessage:
 
             document.getElementById(
@@ -500,6 +538,29 @@ function initializeExecutionSettings() {
             validateWorkspace
 
         );
+
+    executionElements.functionalVerification.addEventListener(
+        "change",
+        () => {
+            updateVerificationAvailability();
+            invalidateWorkspaceValidation();
+        }
+    );
+
+    executionElements.designExploration.addEventListener(
+        "change",
+        () => {
+            const enabled = executionElements.designExploration.checked;
+            executionElements.automaticSelectionOption.hidden = !enabled;
+            if (!enabled) {
+                executionElements.automaticSelectionAuthorization.checked = false;
+            }
+            invalidateWorkspaceValidation();
+        }
+    );
+
+    executionElements.automaticSelectionOption.hidden =
+        !executionElements.designExploration.checked;
 
     const originalUpdateSummary = updateSummary;
 

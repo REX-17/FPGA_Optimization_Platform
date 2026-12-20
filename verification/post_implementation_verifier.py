@@ -266,6 +266,18 @@ def discover_yosys_data_directory():
             Path(environment_path)
         )
 
+    suite_root = os.environ.get(
+        "FPGA_OSS_CAD_SUITE_HOME"
+    )
+
+    if suite_root:
+
+        candidates.append(
+            Path(suite_root).expanduser()
+            / "share"
+            / "yosys"
+        )
+
     yosys_config = shutil.which(
         "yosys-config"
     )
@@ -310,13 +322,6 @@ def discover_yosys_data_directory():
             candidates.append(
                 parent / "share" / "yosys"
             )
-
-    candidates.append(
-        Path(
-            "C:/oss-cad-suite/"
-            "oss-cad-suite/share/yosys"
-        )
-    )
 
     for candidate in candidates:
 
@@ -1274,7 +1279,10 @@ def verify_individual_netlist(
     testbench,
     testbench_top,
     directory,
-    interface_compatible=True
+    interface_compatible=True,
+    rtl_files=None,
+    dut_module=None,
+    dut_instance=None
 ):
 
     directory = Path(directory)
@@ -1283,6 +1291,21 @@ def verify_individual_netlist(
         parents=True,
         exist_ok=False
     )
+
+    if (
+        verification_level == "POST_ROUTE_FUNCTIONAL"
+        and rtl_files
+        and dut_module
+        and dut_instance
+    ):
+        testbench = generate_post_route_testbench(
+            testbench,
+            testbench_top,
+            dut_instance,
+            rtl_files,
+            dut_module,
+            directory
+        )
 
     compatibility = (
         evaluate_primitive_compatibility(
@@ -1316,6 +1339,7 @@ def verify_individual_netlist(
 
         "verification_directory": str(directory)
     }
+
 
     print("\n" + "-" * 60)
 
@@ -1455,6 +1479,67 @@ def verify_individual_netlist(
     )
 
     return report
+
+
+def generate_post_route_testbench(
+    testbench, testbench_top, dut_instance, rtl_files, dut_module, workspace
+):
+    """Adapt positional DUT connections to named connections for routed netlists."""
+    if not isinstance(dut_instance, str) or "." in dut_instance:
+        return Path(testbench)
+    sources = "\n".join(
+        Path(path).read_text(encoding="utf-8", errors="replace")
+        for path in rtl_files
+    )
+    sources = re.sub(r"/\*.*?\*/|//[^\n]*", " ", sources, flags=re.S)
+    header = re.search(
+        rf"\bmodule\s+{re.escape(dut_module)}\b\s*(?:#\s*\(.*?\)\s*)?\((.*?)\)\s*;",
+        sources,
+        flags=re.S
+    )
+    if not header:
+        return Path(testbench)
+    ports = []
+    direction = None
+    for item in header.group(1).split(","):
+        item = re.sub(r"\[[^\]]*\]", " ", item).strip()
+        if not item:
+            continue
+        direction_match = re.search(r"\b(input|output|inout)\b", item)
+        if direction_match:
+            direction = direction_match.group(1)
+            item = item[direction_match.end():]
+        if direction is None:
+            continue
+        identifiers = re.findall(r"[A-Za-z_$][A-Za-z0-9_$]*", item)
+        if identifiers:
+            ports.append(identifiers[-1])
+    if not ports:
+        return Path(testbench)
+    text = Path(testbench).read_text(encoding="utf-8", errors="replace")
+    instance = re.compile(
+        rf"(?P<module>\b{re.escape(dut_module)}\b\s*(?:#\s*\(.*?\)\s*)?)"
+        rf"(?P<instance>\b{re.escape(dut_instance)}\b\s*)\((?P<connections>[^()]*)\)\s*;",
+        flags=re.S
+    )
+    match = instance.search(text)
+    if not match or "." in match.group("connections"):
+        return Path(testbench)
+    connections = [part.strip() for part in match.group("connections").split(",")]
+    if len(connections) != len(ports) or any(part.startswith(".") for part in connections):
+        return Path(testbench)
+    named = ", ".join(
+        f".{name}({signal})" for name, signal in zip(ports, connections)
+    )
+    text = (
+        text[:match.start()] + match.group("module")
+        + match.group("instance") + "(" + named + ");"
+        + text[match.end():]
+    )
+    destination = Path(workspace) / "post_route_testbench.v"
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    destination.write_text(text, encoding="utf-8")
+    return destination
 
 
 # ==================================================
@@ -1907,7 +1992,10 @@ def verify_post_implementation(
             interface_compatible=(
                 interface_comparison["status"]
                 == "PASSED"
-            )
+            ),
+            rtl_files=recovery_report.get("reimplementation_configuration", {}).get("design", {}).get("rtl_files", []),
+            dut_module=recovery_report.get("reimplementation_configuration", {}).get("design", {}).get("top_module"),
+            dut_instance=rtl_report.get("dut_instance")
         )
     )
 

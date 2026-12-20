@@ -304,11 +304,19 @@ def build_execution_inputs(run_configuration):
         "testbench_top_module":
             testbench_top_module,
 
+        "dut_instance": (
+            execution["dut_instance"]
+            if run_verification else None
+        ),
+
         "run_functional_verification":
             run_verification,
 
         "run_design_exploration":
             run_exploration,
+
+        "automatic_selection_authorized":
+            execution["automatic_selection_authorized"],
 
         "fpga_configuration":
             backend_configuration,

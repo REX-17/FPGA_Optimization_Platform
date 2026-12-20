@@ -790,11 +790,28 @@ def validate_verification_consistency(reports):
         "SELECTION_CONFIRMED"
     ):
 
-        require_match(
-            selection["user_confirmed"],
-            True,
-            "Configuration confirmation"
-        )
+        if selection.get("selection_method", "MANUAL_CLI") == "MANUAL_CLI":
+            require_match(
+                selection["user_confirmed"],
+                True,
+                "Configuration confirmation"
+            )
+        else:
+            require_match(
+                selection.get("selection_method"),
+                "AUTOMATIC_PRIMARY_RECOMMENDATION",
+                "Automatic selection method"
+            )
+            require_match(
+                selection.get("automatic_selection_authorized"),
+                True,
+                "Automatic selection authorization"
+            )
+            require_match(
+                selection["user_confirmed"],
+                False,
+                "Automatic selection provenance"
+            )
 
         options = optimization[
             "verification_handover"
@@ -3542,7 +3559,16 @@ def validate_stage2_summaries(
         if (
             selected_id is not None
             and selection is not None
-            and selection.get("user_confirmed") is True
+            and (
+                selection.get("user_confirmed") is True
+                or (
+                    selection.get("selection_method")
+                    == "AUTOMATIC_PRIMARY_RECOMMENDATION"
+                    and selection.get(
+                        "automatic_selection_authorized"
+                    ) is True
+                )
+            )
         ):
 
             handover = optimization[

@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Results · {{ run_id }}{% endblock %}
+{% block content %}
+<section class="execution-page">
+  <header class="execution-page-heading"><div><div class="eyebrow">RUN RESULTS</div><h1>Results Dashboard</h1><p>{{ run_id }} · {{ session.design.top_module if session.design else 'Design details unavailable' }}</p></div><span class="execution-status-badge" data-status="{{ session.status }}">{{ session.status }}</span></header>
+  {% if session.status != 'COMPLETED' %}<div class="execution-warning">This run is {{ session.status|lower }}. Results below show only reports generated so far.</div>{% endif %}
+  <section class="panel"><div class="panel-heading"><div><h2>Run summary</h2><p>Selected design and FPGA target</p></div></div><div class="panel-body"><div class="execution-information-grid"><div class="execution-information-item"><span>Top module</span><strong>{{ session.design.top_module if session.design else 'Unavailable' }}</strong></div><div class="execution-information-item"><span>FPGA target</span><strong>{{ (session.target.family ~ ' ' ~ session.target.device) if session.target else 'Unavailable' }}</strong></div><div class="execution-information-item"><span>Report scope</span><strong>{{ reports.final.report_scope if reports.final else 'Not generated' }}</strong></div></div></div></section>
+  {% for key, title in [('final','Consolidated report'),('stage2','Implementation and optimization'),('deployment','Deployment eligibility'),('visualization','Visualizations')] %}
+  {% set report = reports[key] %}
+  <section class="panel"><div class="panel-heading"><div><h2>{{ title }}</h2><p>{{ 'Available report data' if report else 'Report not available for this run' }}</p></div></div><div class="panel-body">
+  {% if report %}<dl class="result-list">{% for field, value in report.items() if field not in ['artifacts','artifact_manifest','generated_at'] and value is not none and value is not mapping and value is not sequence %}<div><dt>{{ field|replace('_',' ')|title }}</dt><dd>{{ value }}</dd></div>{% endfor %}</dl>
+  {% set visual_items = report.visualization_artifacts if report.visualization_artifacts is mapping else report.artifacts %}
+  {% if visual_items is mapping %}<ul class="result-links">{% for name, artifact in visual_items.items() if artifact is mapping and artifact.path %}<li><a href="{{ url_for('gui.run_downloads', run_id=run_id) }}">{{ name|replace('_',' ')|title }}: {{ artifact.path }}</a></li>{% endfor %}</ul>{% endif %}
+  <details class="report-data"><summary>View full report data</summary><pre>{{ report|tojson(indent=2) }}</pre></details>
+  {% else %}<p class="placeholder-area">No report was generated.</p>{% endif %}</div></section>
+  {% endfor %}
+  <div class="execution-navigation"><a class="execution-navigation-button" href="{{ url_for('gui.run_downloads', run_id=run_id) }}">View available downloads</a><a class="execution-navigation-button" href="{{ url_for('gui.run_progress', run_id=run_id) }}">Run progress</a></div>
+</section>
+{% endblock %}

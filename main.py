@@ -316,10 +316,19 @@ def get_exploration_confirmation(configuration):
         print("Please enter y or n.")
 
 
-def run_verification_stage(module, pointer_name, report_name, session):
+def run_verification_stage(
+    module,
+    pointer_name,
+    report_name,
+    session,
+    module_args=()
+):
     print("\n" + "=" * 60)
     print(module)
-    result = subprocess.run([sys.executable, "-m", module], cwd=PROJECT_ROOT)
+    result = subprocess.run(
+        [sys.executable, "-m", module, *module_args],
+        cwd=PROJECT_ROOT
+    )
     if result.returncode in (130, -2):
         raise KeyboardInterrupt
     if result.returncode not in (0, 1):
@@ -346,6 +355,24 @@ def main(execution_inputs=None, progress_callback=None):
             progress_callback(stage)
 
     gui_mode = execution_inputs is not None
+
+    if gui_mode:
+        automatic_selection_authorized = execution_inputs.get(
+            "automatic_selection_authorized"
+        )
+        exploration_enabled = execution_inputs.get(
+            "run_design_exploration"
+        )
+
+        if (
+            type(automatic_selection_authorized) is not bool
+            or type(exploration_enabled) is not bool
+            or (exploration_enabled and not automatic_selection_authorized)
+            or (not exploration_enabled and automatic_selection_authorized)
+        ):
+            raise ValueError(
+                "GUI automatic selection authorization is invalid."
+            )
 
     print("=" * 60)
 
@@ -1289,10 +1316,64 @@ def main(execution_inputs=None, progress_callback=None):
             for module, pointer, filename, status_key, expected in stages:
                 current_stage = module
                 notify(current_stage)
-                stage_report, code = run_verification_stage(module, pointer, filename, exploration_session)
+                module_args = ()
+                if (
+                    module == "optimization.configuration_selector"
+                    and gui_mode
+                    and execution_inputs[
+                        "automatic_selection_authorized"
+                    ]
+                ):
+                    module_args = (
+                        "--automatic-selection-authorized",
+                    )
+
+                if module == "verification.rtl_verifier" and gui_mode:
+                    module_args = ("--non-interactive",)
+                    if execution_inputs[
+                        "run_functional_verification"
+                    ]:
+                        for name, value in (
+                            ("--testbench-path", execution_inputs["testbench"]),
+                            ("--testbench-top", execution_inputs["testbench_top_module"]),
+                            ("--dut-instance", execution_inputs["dut_instance"])
+                        ):
+                            if not value:
+                                raise ValueError(
+                                    f"Missing GUI verification input: {name}"
+                                )
+                            module_args += (name, str(value))
+                    else:
+                        module_args += (
+                            "--skip-functional-verification",
+                        )
+
+                stage_report, code = run_verification_stage(
+                    module,
+                    pointer,
+                    filename,
+                    exploration_session,
+                    module_args=module_args
+                )
                 if stage_report.get("reimplementation_status") == "WORKSPACE_RESTORATION_FAILED":
                     raise RuntimeError("Reimplementation workspace restoration failed.")
-                if status_key is not None and stage_report[status_key] != expected:
+                authorized_no_selection = (
+                    module == "optimization.configuration_selector"
+                    and execution_inputs is not None
+                    and execution_inputs.get(
+                        "automatic_selection_authorized"
+                    ) is True
+                    and stage_report.get("selection_status")
+                    == "NO_AUTOMATIC_SELECTION_AVAILABLE"
+                )
+
+                if authorized_no_selection:
+                    break
+
+                if (
+                    status_key is not None
+                    and stage_report[status_key] != expected
+                ):
                     break
                 if code != 0 and status_key is not None:
                     raise RuntimeError(f"Unexpected failure in {module}")

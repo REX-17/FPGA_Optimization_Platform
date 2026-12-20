@@ -1,8 +1,12 @@
 from flask import (
     Blueprint,
     render_template,
-    jsonify
+    jsonify,
+    send_file,
+    abort
 )
+import json
+from pathlib import Path
 
 from samples.sample_manager import (
     list_samples,
@@ -246,6 +250,97 @@ def run_progress(run_id):
     except SessionError:
 
         return "Run session not found.", 404
+
+
+def run_output_directory(run_id):
+    session = load_session(run_id)
+    root = (Path(session["paths"]["run_directory"]) / "backend" / "outputs").resolve()
+    return session, root
+
+
+def read_run_report(root, relative_path):
+    path = (root / relative_path).resolve()
+    if root not in path.parents or not path.is_file():
+        return None
+    try:
+        with path.open("r", encoding="utf-8") as stream:
+            value = json.load(stream)
+        if not isinstance(value, dict):
+            return None
+        # Stage 3 latest pointers reference the immutable report artifact.
+        reference = value.get("report_reference")
+        if isinstance(reference, dict) and isinstance(reference.get("path"), str):
+            report_path = Path(reference["path"]).resolve()
+            if root in report_path.parents and report_path.is_file():
+                with report_path.open("r", encoding="utf-8") as stream:
+                    report = json.load(stream)
+                return report if isinstance(report, dict) else None
+        return value
+    except (OSError, json.JSONDecodeError):
+        return None
+
+
+@gui_blueprint.get("/runs/<run_id>/results")
+def run_results(run_id):
+    try:
+        session, root = run_output_directory(run_id)
+    except SessionError:
+        return "Run session not found.", 404
+    reports = {
+        "final": read_run_report(root, "stage3/latest_final_report.json"),
+        "stage2": read_run_report(root, "latest_stage2_report.json"),
+        "deployment": read_run_report(root, "stage3/latest_deployment.json"),
+        "visualization": read_run_report(root, "stage3/latest_visualization_report.json"),
+        "exports": read_run_report(root, "stage3/latest_export.json"),
+    }
+    return render_template("results.html", active_page="results", run_id=run_id, session=session, reports=reports)
+
+
+def indexed_run_artifacts(root):
+    export_report = read_run_report(root, "stage3/latest_export.json") or {}
+    visualization_report = read_run_report(root, "stage3/latest_visualization_report.json") or {}
+    records = []
+    seen = set()
+    groups = (export_report.get("exported_files", {}), visualization_report.get("visualization_artifacts", {}))
+    for group in groups:
+        if not isinstance(group, dict):
+            continue
+        for label, record in group.items():
+            if not isinstance(record, dict) or not isinstance(record.get("path"), str):
+                continue
+            path = Path(record["path"])
+            if not path.is_absolute():
+                path = root / path
+            try:
+                resolved = path.resolve(strict=True)
+            except (OSError, RuntimeError):
+                continue
+            if root not in resolved.parents or not resolved.is_file() or resolved in seen:
+                continue
+            seen.add(resolved)
+            records.append({"label": str(label).replace("_", " ").title(), "name": resolved.name, "path": str(resolved), "size": resolved.stat().st_size})
+    return records
+
+
+@gui_blueprint.get("/runs/<run_id>/downloads")
+def run_downloads(run_id):
+    try:
+        session, root = run_output_directory(run_id)
+    except SessionError:
+        return "Run session not found.", 404
+    return render_template("downloads.html", active_page="downloads", run_id=run_id, session=session, artifacts=indexed_run_artifacts(root))
+
+
+@gui_blueprint.get("/runs/<run_id>/artifacts/<path:artifact_name>")
+def download_run_artifact(run_id, artifact_name):
+    try:
+        _, root = run_output_directory(run_id)
+    except SessionError:
+        abort(404)
+    for record in indexed_run_artifacts(root):
+        if record["name"] == artifact_name and Path(record["path"]).name == artifact_name:
+            return send_file(record["path"], as_attachment=True, download_name=artifact_name)
+    abort(404)
 
 
 # ==========================================

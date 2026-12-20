@@ -98,7 +98,8 @@ def create_conditional_fixture(root):
     }
 
     requirements = {
-        "target_frequency_mhz": 50.0
+        "target_frequency_mhz": 50.0,
+        "optimisation_objective": "Balanced"
     }
 
     configuration = {

@@ -38,6 +38,95 @@ class PipelineControllerError(Exception):
     pass
 
 
+def configure_worker_toolchain_environment(environment):
+
+    configured_root = environment.get(
+        "FPGA_OSS_CAD_SUITE_HOME"
+    )
+
+    oss_cad_root = (
+        Path(configured_root).expanduser().resolve()
+        if configured_root
+        else None
+    )
+
+    if oss_cad_root is None:
+
+        yosys_executable = shutil.which(
+            "yosys",
+            path=environment.get("PATH")
+        )
+
+        if yosys_executable:
+
+            executable_directory = Path(
+                yosys_executable
+            ).resolve().parent
+
+            if executable_directory.name.lower() in {
+                "bin",
+                "usr"
+            }:
+
+                oss_cad_root = executable_directory.parent
+
+    if oss_cad_root is None:
+
+        return environment
+
+    oss_cad_bin = oss_cad_root / "bin"
+
+    if not oss_cad_bin.is_dir():
+
+        return environment
+
+    path_entries = [
+        entry
+        for entry in environment.get("PATH", "").split(os.pathsep)
+        if entry
+    ]
+
+    normalized_entries = {
+        os.path.normcase(os.path.abspath(entry))
+        for entry in path_entries
+    }
+
+    for tool_directory in (
+        oss_cad_bin,
+        oss_cad_root / "lib"
+    ):
+
+        if not tool_directory.is_dir():
+
+            continue
+
+        normalized_directory = os.path.normcase(
+            os.path.abspath(str(tool_directory))
+        )
+
+        if normalized_directory not in normalized_entries:
+
+            path_entries.insert(0, str(tool_directory))
+            normalized_entries.add(normalized_directory)
+
+    environment["PATH"] = os.pathsep.join(path_entries)
+
+    yosys_data_directory = (
+        oss_cad_root / "share" / "yosys"
+    )
+
+    if (
+        yosys_data_directory.is_dir()
+        and not environment.get("YOSYS_DATDIR")
+    ):
+
+        environment["YOSYS_DATDIR"] = str(
+            yosys_data_directory
+        )
+
+    return environment
+
+
 # ==========================================
 # CONFIGURATION LOADING
 # ==========================================
@@ -334,7 +423,11 @@ def process_progress_event(run_id, line):
 
 def execute_worker(run_id, prepared):
 
-    environment = os.environ.copy()
+    # Flask may be launched without an activated EDA environment. Propagate
+    # the configured or PATH-discovered suite to the worker and tool processes.
+    environment = configure_worker_toolchain_environment(
+        os.environ.copy()
+    )
 
     environment["PYTHONUNBUFFERED"] = "1"
 

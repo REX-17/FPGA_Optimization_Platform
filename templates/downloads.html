@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Downloads · {{ run_id }}{% endblock %}
+{% block content %}
+<section class="execution-page">
+  <header class="execution-page-heading"><div><div class="eyebrow">RUN ARTIFACTS</div><h1>Downloads</h1><p>Files explicitly listed by this run’s export and visualization reports.</p></div><span class="execution-status-badge" data-status="{{ session.status }}">{{ session.status }}</span></header>
+  {% if artifacts %}<section class="panel"><div class="panel-heading"><div><h2>Available artifacts</h2><p>{{ artifacts|length }} verified file(s) in this run’s backend output directory</p></div></div><div class="panel-body"><div class="artifact-list">{% for item in artifacts %}<div class="artifact-row"><div><strong>{{ item.label }}</strong><span>{{ item.name }} · {{ item.size }} bytes</span></div><a class="execution-navigation-button" href="{{ url_for('gui.download_run_artifact', run_id=run_id, artifact_name=item.name) }}">Download</a></div>{% endfor %}</div></div></section>{% else %}<section class="panel"><div class="panel-body"><p class="placeholder-area">No downloadable artifacts are currently indexed for this run. Complete finalization to generate reports and exports.</p></div></section>{% endif %}
+  <a class="execution-navigation-button" href="{{ url_for('gui.run_results', run_id=run_id) }}">Back to results</a>
+</section>
+{% endblock %}

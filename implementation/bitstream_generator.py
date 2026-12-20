@@ -50,45 +50,38 @@ def require_condition(condition, message):
         raise ValueError(message)
 
 
+class BitstreamGenerationNotAuthorized(ValueError):
+
+    """A completed deployment assessment explicitly blocks bitstream output."""
+
+
 def validate_generation_authorization(deployment):
 
+    if not isinstance(deployment, dict):
+        raise ValueError("Deployment assessment is malformed.")
+
+    assessment_status = deployment["assessment_status"]
+    final_acceptance_status = deployment[
+        "final_acceptance_status"
+    ]
+    analysis_only = deployment["analysis_only"]
+    eligible = deployment["bitstream_generation_eligible"]
+    authorized = deployment["bitstream_generation_authorized"]
+    scope = deployment["bitstream_generation_scope"]
+    failed_checks = deployment["failed_checks"]
+    checks = deployment["assessment_checks"]
+
     require_condition(
-        deployment["assessment_status"] == "COMPLETED",
+        assessment_status == "COMPLETED",
         "Deployment assessment is incomplete."
     )
 
     require_condition(
-        deployment["final_acceptance_status"] == "ACCEPTED",
-        "Unconditional configuration acceptance is required."
+        type(analysis_only) is bool
+        and type(eligible) is bool
+        and type(authorized) is bool,
+        "Deployment authorization fields are malformed."
     )
-
-    require_condition(
-        deployment["analysis_only"] is False,
-        "Analysis-only designs cannot generate bitstreams."
-    )
-
-    require_condition(
-        deployment["bitstream_generation_eligible"] is True,
-        "Design is not eligible for bitstream generation."
-    )
-
-    require_condition(
-        deployment["bitstream_generation_authorized"] is True,
-        "Bitstream generation is not authorized."
-    )
-
-    require_condition(
-        deployment["bitstream_generation_scope"]
-        == "EXPERIMENTAL_ONLY",
-        "Invalid bitstream generation scope."
-    )
-
-    require_condition(
-        deployment["failed_checks"] == 0,
-        "Deployment assessment contains failed checks."
-    )
-
-    checks = deployment["assessment_checks"]
 
     required_checks = {
         "acceptance",
@@ -102,15 +95,52 @@ def validate_generation_authorization(deployment):
     }
 
     require_condition(
-        set(checks) == required_checks,
+        isinstance(checks, dict)
+        and set(checks) == required_checks,
         "Deployment assessment checks are incomplete."
     )
+
+    if not eligible:
+
+        require_condition(
+            authorized is False and scope == "NONE",
+            "Ineligible deployment authorization fields are inconsistent."
+        )
+
+        raise BitstreamGenerationNotAuthorized(
+            "Deployment assessment completed without bitstream eligibility."
+        )
+
+    require_condition(
+        authorized is True
+        and final_acceptance_status == "ACCEPTED"
+        and analysis_only is False
+        and scope == "EXPERIMENTAL_ONLY",
+        "Eligible bitstream authorization fields are inconsistent."
+    )
+
+    require_condition(
+        type(failed_checks) is int and failed_checks == 0,
+        "Deployment assessment contains failed checks."
+    )
+
+    required_checks = {
+        "acceptance",
+        "device",
+        "physical_constraints",
+        "functional_verification",
+        "timing",
+        "resources",
+        "implementation_artifacts",
+        "toolchain"
+    }
 
     for name, check in checks.items():
 
         require_condition(
-            check["status"] == "PASS",
-            f"Deployment check failed: {name}"
+            isinstance(check, dict)
+            and check.get("status") == "PASS",
+            f"Deployment check failed or is malformed: {name}"
         )
 
     return True

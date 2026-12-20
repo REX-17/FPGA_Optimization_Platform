@@ -172,26 +172,23 @@
 
             </a>
 
-            <span class="nav-link disabled"
-                  aria-disabled="true">
+            {% if run_id %}<a href="{{ url_for('gui.run_progress', run_id=run_id) }}" class="nav-link {% if active_page == 'execution' %}active{% endif %}">{% else %}<span class="nav-link disabled" aria-disabled="true">{% endif %}
 
                 Run Progress
 
-            </span>
+            {% if run_id %}</a>{% else %}</span>{% endif %}
 
-            <span class="nav-link disabled"
-                  aria-disabled="true">
+            {% if run_id %}<a href="{{ url_for('gui.run_results', run_id=run_id) }}" class="nav-link {% if active_page == 'results' %}active{% endif %}">{% else %}<span class="nav-link disabled" aria-disabled="true">{% endif %}
 
                 Results
 
-            </span>
+            {% if run_id %}</a>{% else %}</span>{% endif %}
 
-            <span class="nav-link disabled"
-                  aria-disabled="true">
+            {% if run_id %}<a href="{{ url_for('gui.run_downloads', run_id=run_id) }}" class="nav-link {% if active_page == 'downloads' %}active{% endif %}">{% else %}<span class="nav-link disabled" aria-disabled="true">{% endif %}
 
                 Downloads
 
-            </span>
+            {% if run_id %}</a>{% else %}</span>{% endif %}
 
         </div>
 

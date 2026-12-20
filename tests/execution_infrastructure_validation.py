@@ -162,7 +162,7 @@ def build_payload():
 
     }
 
-    if capabilities.get("	dsp_supported"):
+    if capabilities.get("dsp_supported"):
 
         limits["DSP"] = 100
 
@@ -214,7 +214,7 @@ def build_payload():
 
             "dsp_mapping": (
                 "Auto"
-                if capabilities.get("	dsp_supported")
+                if capabilities.get("dsp_supported")
                 else "Unsupported"
             ),
 
@@ -234,7 +234,9 @@ def build_payload():
         "execution": {
 
             "run_functional_verification": True,
-            "run_design_exploration": True
+            "dut_instance": "dut",
+            "run_design_exploration": True,
+            "automatic_selection_authorized": True
 
         }
 
@@ -284,6 +286,8 @@ def build_upload_payload():
     payload["execution"][
         "run_functional_verification"
     ] = False
+
+    payload["execution"]["dut_instance"] = None
 
     return payload
 
@@ -651,6 +655,18 @@ def test_configuration_adapter():
 
     execution = build_execution_inputs(
         configuration
+    )
+
+    require(
+        configuration["execution"][
+            "automatic_selection_authorized"
+        ] is True,
+        "Run configuration lost automatic selection authorization."
+    )
+
+    require(
+        execution["automatic_selection_authorized"] is True,
+        "Backend execution inputs lost automatic selection authorization."
     )
 
     backend = execution["fpga_configuration"]
@@ -1281,6 +1297,25 @@ def test_submission_api():
 
         )
 
+        exploration_disabled = build_payload()
+        exploration_disabled["execution"][
+            "run_design_exploration"
+        ] = False
+        exploration_disabled["execution"][
+            "automatic_selection_authorized"
+        ] = False
+        response = CLIENT.post(
+            "/api/runs",
+            data={
+                "configuration": json.dumps(exploration_disabled)
+            },
+            content_type="multipart/form-data"
+        )
+        require(
+            response.status_code == 202,
+            "Exploration-disabled submission without authorization was rejected."
+        )
+
         response = CLIENT.post(
 
             "/api/runs",
@@ -1386,6 +1421,20 @@ def test_invalid_submissions():
 
         "Malformed JSON was accepted."
 
+    )
+
+    unauthorized = build_payload()
+    del unauthorized["execution"][
+        "automatic_selection_authorized"
+    ]
+    response = CLIENT.post(
+        "/api/runs",
+        data={"configuration": json.dumps(unauthorized)},
+        content_type="multipart/form-data"
+    )
+    require(
+        response.status_code == 400,
+        "Exploration submission without explicit selection authorization was accepted."
     )
 
     response = CLIENT.post(

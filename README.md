@@ -1,729 +1,229 @@
 # Intelligent FPGA Design Analysis and Optimisation Platform
 
-## 1. Project Overview
+A local engineering platform for analysing Verilog and SystemVerilog designs, implementing them on supported Lattice FPGAs, exploring configuration trade-offs, verifying configurations and producing traceable reports and artifacts.
 
-The Intelligent FPGA Design Analysis and Optimisation Platform is a software-based Electronic Design Automation (EDA) platform developed to automate RTL analysis, FPGA implementation, design space exploration, configuration optimisation and verification.
+This is a final-year Electronics and Communication Engineering project. It wraps established EDA tools with RTL intake, analysis, configuration management, execution, report validation and a Flask GUI. It is not a general-purpose AI RTL generator.
 
-The platform accepts hardware designs written in Verilog or SystemVerilog and evaluates their structural characteristics, resource requirements, timing performance and alternative implementation configurations.
+## Project status
 
-It integrates open-source EDA tools with a custom Python-based framework for automated execution, metric extraction, configuration comparison, multi-objective optimisation, recommendation generation and verification.
+Stages 1, 2 and 3 (including system integration and GUI) are implemented. Stage 3.7 validation and Stage 3.8 release preparation completed on 20 December 2026. GitHub publication is pending explicit approval. See [PROJECT_HANDOVER.md](PROJECT_HANDOVER.md) for detailed history. The local Stage 3.7 evidence is recorded in `outputs/stage37_validation_report.json` (the `outputs/` directory is intentionally excluded from source releases).
 
-The platform is intended to assist FPGA developers in identifying suitable implementation configurations based on design requirements and performance-resource trade-offs.
+## Capabilities
 
-## 2. Project Objectives
+- Read one or more Verilog/SystemVerilog source files and identify or accept an explicit top module.
+- Run generic synthesis, inspect hierarchy and netlists, and report structural metrics such as logic depth, paths, fanout and clock domains.
+- Optionally simulate a supplied testbench with Icarus Verilog and preserve waveforms.
+- Map RTL for a supported FPGA, run placement and routing, and report tool-derived timing, resource and primitive data.
+- Explore supported device and parameter configurations, compare candidates, and generate explainable recommendations. Exploration does not rewrite arbitrary RTL.
+- Verify selected configurations with functional simulation and available post-synthesis or post-route checks.
+- Assess bitstream eligibility and, when the existing authorization checks pass, generate experimental device bitstreams.
+- Produce JSON, HTML, CSV and ZIP reports, architecture diagrams, performance views, waveforms and indexed downloads.
+- Run through the existing interactive command-line workflow or a local Flask browser interface.
 
-- Automate RTL analysis and generic logic synthesis.
-- Identify structural characteristics and potential hardware design bottlenecks.
-- Support multiple FPGA families and device configurations.
-- Evaluate device-specific timing and resource utilisation.
-- Automate design space exploration.
-- Compare alternative implementation configurations.
-- Generate explainable optimisation recommendations.
-- Verify selected configurations through simulation and reimplementation.
-- Generate consolidated engineering reports.
-- Provide a foundation for bitstream generation and interactive design visualisation.
+The built-in GUI sample library contains Binary Counter, ALU, FSM Controller, Pipelined Adder, Parameterized Multiplier, Synchronous FIFO, FIR Filter and Hierarchical Design examples.
 
-## 3. Development Status
-
-| Stage | Description | Status |
-|---|---|---|
-| Stage 1 | RTL analysis and generic synthesis | Completed |
-| Stage 2 | FPGA implementation, optimisation and verification | Completed |
-| Stage 3 | Final outputs, bitstream generation, visualisation and GUI | Planned |
-
-The current version provides a command-line interface for the completed Stage 1 and Stage 2 workflows.
-
-## 4. System Architecture
-
-The platform follows a three-stage architecture.
+## Architecture
 
 ```text
-Verilog / SystemVerilog RTL Input
-                 |
-                 v
-         STAGE 1
-  RTL Analysis and Generic Synthesis
-                 |
-                 v
-         STAGE 2
-  FPGA Implementation and Optimisation
-                 |
-                 v
-  Selected Configuration Verification
-                 |
-                 v
-     Consolidated Stage 2 Report
-                 |
-                 v
-         STAGE 3 (Planned)
-  Final Outputs and Visualisation
+RTL and optional testbench / constraints
+                    |
+                    v
+        Intake and RTL analysis
+                    |
+                    v
+       Generic synthesis / simulation
+                    |
+                    v
+ FPGA mapping, placement and routing
+                    |
+                    v
+ Configuration exploration and verification
+                    |
+                    v
+ Eligibility assessment and final reports
+                    |
+                    v
+ Visualization, downloads and eligible bitstream
 ```
 
-## 5. Stage 1 – RTL Analysis and Generic Synthesis
+Core packages are `rtl/`, `analysis/`, `config/`, `implementation/`, `optimization/`, `verification/`, `finalization/`, `visualization/` and `gui/`. `main.py` is the CLI entry point; `app.py` starts the web interface. The GUI reuses the same backend pipeline as the CLI.
 
-Stage 1 performs device-independent analysis of the supplied hardware design.
+## Supported FPGA devices
 
-### Implemented Features
+The registry contains 13 Lattice models:
 
-- Single-file and multi-file RTL input.
-- Verilog and SystemVerilog support within the supported Yosys language subset.
-- Explicit or automatic top-module identification.
-- RTL parsing and elaboration using Yosys.
-- Intermediate netlist generation.
-- Module and hardware cell analysis.
-- Hardware path extraction.
-- Logic depth analysis.
-- Fanout analysis.
-- Clock domain identification.
-- Optional functional simulation using Icarus Verilog.
-- VCD waveform generation.
-- Generic logic synthesis.
-- Synthesised netlist analysis.
-- Consolidated RTL analysis reporting.
-- Input validation and error reporting.
+| Family | Models | Physical constraints | Implementation / bitstream formats |
+|---|---|---|---|
+| iCE40 | LP384, LP1K, LP4K, LP8K, HX1K, HX4K, HX8K, UP3K, UP5K | PCF | ASC / BIN (`icepack`) |
+| ECP5 | LFE5U-12F, LFE5U-25F, LFE5U-45F, LFE5U-85F | LPF | CONFIG / BIT (`ecppack`) |
 
-### Stage 1 Outputs
+Yosys and nextpnr family-specific flows use device capabilities from `config/fpga_devices.json`. Device support does not guarantee support for every package, speed grade, primitive or board. AMD/Xilinx and Intel/Altera are outside scope.
 
-- Intermediate RTL netlist.
-- Synthesised netlist.
-- Synthesised Verilog design.
-- Structural analysis results.
-- Functional simulation results.
-- VCD waveform file, when simulation is performed.
-- Synthesis and simulation logs.
-- Consolidated analysis report.
+## Technology stack and dependencies
 
-## 6. Stage 2 – FPGA Implementation and Optimisation
-
-Stage 2 performs device-specific implementation, performance evaluation, configuration exploration and selected-design verification.
-
-### 6.1 FPGA Device and Toolchain Management
-
-- FPGA family and device selection.
-- Centralised FPGA device registry.
-- Device capability identification.
-- Toolchain compatibility management.
-- Device-specific implementation configuration.
-
-### 6.2 FPGA Configuration
-
-The platform supports configuration of:
-
-- Target FPGA family and device.
-- Target clock frequency.
-- Resource utilisation limits.
-- Optimisation objective.
-- Supported RTL parameter overrides.
-- RTL parameter exploration ranges.
-- Physical constraint files.
-- Supported DSP and BRAM mapping options.
-- Device-specific advanced settings.
-- Placement seed.
-- Exploration strategy.
-- Maximum exploration iterations.
-
-### 6.3 FPGA-Specific Synthesis
-
-- Device-specific technology mapping.
-- Mapping of generic logic into FPGA-supported primitives.
-- DSP and BRAM mapping control.
-- RTL parameter override application.
-- Mapped netlist generation.
-- Synthesis log preservation.
-
-### 6.4 Packing, Placement and Routing
-
-- Automated nextpnr execution.
-- Device-specific packing.
-- FPGA resource placement.
-- Routing of hardware connections.
-- Physical constraint application when supplied.
-- Routed netlist generation.
-- Routed configuration generation.
-- Implementation report generation.
-
-### 6.5 Timing Analysis
-
-- Target clock frequency evaluation.
-- Achieved maximum clock frequency estimation.
-- Clock period evaluation.
-- Timing margin calculation.
-- Frequency margin calculation.
-- Clock-domain-specific timing analysis.
-- Critical synchronous path identification when available.
-- Timing requirement classification.
-- Explicit handling of designs without applicable synchronous timing results.
-
-### 6.6 Resource and Primitive Analysis
-
-- Logical resource utilisation.
-- Physical resource utilisation.
-- FPGA primitive identification.
-- Logic and register utilisation.
-- DSP utilisation.
-- BRAM utilisation.
-- Device-specific resource capacity evaluation.
-- User-defined resource constraint evaluation.
-
-### 6.7 Baseline Implementation
-
-The initial FPGA implementation is preserved as a reference for subsequent optimisation.
-
-Baseline preservation includes:
-
-- FPGA configuration.
-- Original RTL files.
-- Physical constraint file, when supplied.
-- Implementation metrics.
-- Mapped and routed netlists.
-- Implementation reports and logs.
-- Functional verification scope.
-- Detected RTL parameters.
-- Unique baseline snapshot identification.
-
-### 6.8 Design Space Exploration
-
-The exploration framework generates and evaluates alternative implementation configurations.
-
-Implemented features include:
-
-- RTL parameter combination generation.
-- Supported DSP and BRAM mapping exploration.
-- Duplicate configuration elimination.
-- Baseline configuration exclusion.
-- Search-space size protection.
-- Quick and Exhaustive exploration strategies.
-- Iteration budget enforcement.
-- Automated candidate implementation.
-- Candidate artifact preservation.
-- Candidate failure handling.
-- Baseline workspace restoration.
-- Candidate-to-baseline comparison.
-- Consolidated exploration reporting.
-
-### 6.9 Intelligent Optimisation
-
-The optimisation framework evaluates implementation candidates using explainable, rule-based multi-objective analysis.
-
-Implemented components include:
-
-1. Eligibility evaluation.
-2. Metric normalisation.
-3. Objective-based scoring.
-4. Pareto dominance analysis.
-5. Candidate ranking.
-6. Recommendation generation.
-7. Consolidated optimisation reporting.
-
-The platform supports three optimisation objectives:
-
-| Objective | Performance Weight | Resource Efficiency Weight |
-|---|---:|---:|
-| Performance | 80% | 20% |
-| Area | 20% | 80% |
-| Balanced | 50% | 50% |
-
-Configurations are evaluated within appropriate comparison groups to account for differences in effective RTL parameters and verification scope.
-
-The recommendation framework can retain the baseline configuration when no justified improvement is identified.
-
-The optimisation framework does not autonomously rewrite arbitrary RTL designs. It evaluates supported implementation settings and user-authorised RTL parameter variations.
-
-### 6.10 Selected Configuration Verification
-
-Recommended configurations are subjected to additional verification before final acceptance.
-
-Implemented components include:
-
-- User-confirmed configuration selection.
-- Configuration recovery.
-- Preserved artifact integrity validation.
-- Selected RTL parameter validation.
-- RTL functional verification.
-- Selected configuration reimplementation.
-- Post-synthesis functional verification where supported.
-- Post-route functional verification where supported.
-- Implementation metric validation.
-- Reproducibility evaluation.
-- Improvement retention evaluation.
-- Final acceptance classification.
-- Consolidated verification reporting.
-
-Final acceptance classifications include:
-
-| Classification | Description |
+| Component | Role |
 |---|---|
-| ACCEPTED | Mandatory verification and acceptance criteria satisfied. |
-| CONDITIONALLY_ACCEPTED | Mandatory criteria satisfied, but certain verification operations are unsupported. |
-| INCOMPLETE | Required verification or acceptance evidence remains incomplete. |
-| REJECTED | One or more mandatory acceptance criteria have failed. |
-| SKIPPED | Final configuration verification was not performed. |
+| Python 3.13 | CLI, Flask server and orchestration |
+| Flask | Local web application and API |
+| Yosys | RTL processing, synthesis and FPGA mapping |
+| Icarus Verilog / VVP | Functional simulation |
+| nextpnr-ice40 / nextpnr-ecp5 | Placement, routing and implementation reports |
+| icepack / ecppack | Conditional experimental bitstream generation |
+| Graphviz `dot` and Python `graphviz` | Architecture diagrams |
+| Plotly | Interactive report visualizations |
+| HTML, CSS, JavaScript | Browser interface |
 
-Final acceptance does not independently establish physical deployment readiness.
+Python requirements are pinned in [`requirements.txt`](requirements.txt). EDA executables and Graphviz `dot` are system tools and are not installed by pip.
 
-### 6.11 Consolidated Stage 2 Reporting
+## Windows 11 installation
 
-The consolidated reporting framework integrates:
+### 1. Get the source and Python
 
-- Baseline implementation results.
-- Design space exploration results.
-- Optimisation results.
-- Final configuration verification results.
-- Source report references.
-- Report identity and consistency checks.
-- Artifact integrity information.
-- Final acceptance status.
-- Deployment limitations.
-- Stage 3 handover information.
+Install Python 3.13 (including the Python launcher) and Git, then clone or unpack the project. From PowerShell:
 
-The reporting framework preserves traceability between the original design, baseline implementation, explored candidates, selected configuration and final verification results.
-
-### 6.12 Testing and Validation
-
-Stage 2 has undergone structured software validation covering:
-
-- FPGA device and toolchain compatibility.
-- Diverse RTL design architectures.
-- Configuration and constraint validation.
-- Exploration and optimisation algorithms.
-- Error handling and edge cases.
-- Implementation reproducibility.
-- Generated artifact consistency.
-- End-to-end pipeline execution.
-- Consolidated report consistency.
-- Final configuration acceptance.
-- Stage 3 handover restrictions.
-
-## 7. Supported FPGA Devices
-
-The current platform supports 13 FPGA device configurations across two Lattice FPGA families.
-
-### Lattice ECP5
-
-| Device |
-|---|
-| LFE5U-12F |
-| LFE5U-25F |
-| LFE5U-45F |
-| LFE5U-85F |
-
-### Lattice iCE40
-
-| Series | Devices |
-|---|---|
-| LP | LP384, LP1K, LP4K, LP8K |
-| HX | HX1K, HX4K, HX8K |
-| UltraPlus | UP3K, UP5K |
-
-All 13 device configurations have undergone software-based implementation validation using a representative RTL design.
-
-Device support does not imply exhaustive validation of every FPGA primitive, package, speed grade, board or hardware application.
-
-## 8. Software and Tools
-
-| Tool | Purpose |
-|---|---|
-| Python | Platform orchestration, analysis and optimisation |
-| Yosys | RTL processing, generic synthesis and FPGA-specific synthesis |
-| Icarus Verilog | Functional simulation |
-| VVP | Simulation execution |
-| nextpnr-ecp5 | ECP5 packing, placement and routing |
-| nextpnr-ice40 | iCE40 packing, placement and routing |
-| ecppack | ECP5 bitstream packing tool for planned Stage 3 integration |
-| icepack | iCE40 bitstream packing tool for planned Stage 3 integration |
-| OSS CAD Suite | Integrated open-source EDA toolchain |
-| Git and GitHub | Version control and repository management |
-| Visual Studio Code | Development environment |
-
-The current implementation has been developed and tested using Python 3.13 and OSS CAD Suite on Windows.
-
-The current Python framework uses standard-library modules. External EDA executables are installed separately and are not managed through pip.
-
-## 9. Installation and Setup
-
-### 9.1 Clone the Repository
-
-```bash
+```powershell
 git clone https://github.com/REX-17/FPGA_Optimization_Platform.git
-cd FPGA_Optimization_Platform
+Set-Location FPGA_Optimization_Platform
+py -3.13 --version
 ```
 
-Repository access is required if the repository is private.
+If Python is installed in a nonstandard location, set `FPGA_PYTHON_EXE` to that interpreter's full path. The setup and launch scripts also prefer the project's `.venv` when present.
 
-### 9.2 Install Python
+### 2. Install OSS CAD Suite and Graphviz
 
-Install Python 3.13 or a compatible Python version.
+Install the Windows OSS CAD Suite from the [official YosysHQ distribution](https://github.com/YosysHQ/oss-cad-suite-build) and install Graphviz for Windows from [graphviz.org](https://graphviz.org/download/). Both installations may be in user-selected directories.
 
-Verify the installation:
+Set `OSS_CAD_SUITE_HOME` to the extracted directory that contains `environment.bat`, for example in PowerShell:
 
-```bash
-python --version
+```powershell
+$env:OSS_CAD_SUITE_HOME = 'D:\Tools\oss-cad-suite'
 ```
 
-### 9.3 Install OSS CAD Suite
+The exact path is machine-specific. You can instead pass the suite directory to `setup_windows.bat` or `run_gui.bat`. Graphviz `dot.exe` must be on `PATH`; verify with `dot -V`.
 
-Download and extract OSS CAD Suite for the appropriate operating system.
+### 3. Install Python dependencies
 
-Official distribution:
+From Command Prompt, run:
 
-https://github.com/YosysHQ/oss-cad-suite-build
-
-Activate the OSS CAD Suite environment before executing the platform.
-
-Example for Windows Command Prompt:
-
-```cmd
-C:\oss-cad-suite\oss-cad-suite\environment.bat
+```bat
+setup_windows.bat "D:\Tools\oss-cad-suite"
 ```
 
-Modify the installation path according to the local system.
+Replace the example with the directory containing `environment.bat`. The setup creates `.venv`, installs the pinned Python dependencies, activates the suite for tool checks, and checks for Graphviz and the required EDA executables. To use environment variables instead, set `OSS_CAD_SUITE_HOME` and run `setup_windows.bat` without an argument.
 
-### 9.4 Verify Toolchain Availability
+For a manual setup:
 
-```cmd
+```bat
+py -3.13 -m venv .venv
+.venv\Scripts\python.exe -m pip install -r requirements.txt
+```
+
+### 4. Verify the toolchain
+
+```bat
+run_gui.bat --check "D:\Tools\oss-cad-suite"
+```
+
+The check reports Python packages, Graphviz and required EDA executables. For an individual tool check, activate OSS CAD Suite in Command Prompt:
+
+```bat
+call "D:\Tools\oss-cad-suite\environment.bat"
 yosys -V
 iverilog -V
-nextpnr-ecp5 --version
+vvp -V
 nextpnr-ice40 --version
+nextpnr-ecp5 --version
+icepack -h
+ecppack -h
+dot -V
 ```
 
-The corresponding tools must be accessible through the activated environment.
+Tool help commands can return a nonzero status while still printing usage; the setup script checks executable discovery rather than relying on help exit codes.
 
-## 10. Project Directory Structure
+## Running the platform
 
-```text
-FPGA_Optimization_Platform/
-|
-|-- analysis/
-|   |-- path_extractor.py
-|   |-- depth_analyzer.py
-|   |-- fanout_analyzer.py
-|   |-- clock_domain.py
-|   |-- critical_path.py
-|   `-- risk_assessment.py
-|
-|-- config/
-|   |-- fpga_devices.json
-|   |-- device_registry.py
-|   `-- configuration_handler.py
-|
-|-- rtl/
-|   |-- yosys_runner.py
-|   |-- netlist_analyzer.py
-|   `-- parameter_handler.py
-|
-|-- implementation/
-|   |-- implementation_engine.py
-|   |-- ecp5_runner.py
-|   |-- ice40_runner.py
-|   |-- timing_analyzer.py
-|   |-- resource_analyzer.py
-|   |-- primitive_analyzer.py
-|   |-- resource_constraint_evaluator.py
-|   |-- baseline_manager.py
-|   |-- comparison_engine.py
-|   |-- configuration_recovery.py
-|   |-- reimplementation_engine.py
-|   `-- stage2_report.py
-|
-|-- optimization/
-|   |-- candidate_generator.py
-|   |-- exploration_strategy.py
-|   |-- exploration_engine.py
-|   |-- candidate_manager.py
-|   |-- exploration_report.py
-|   |-- eligibility_evaluator.py
-|   |-- metric_normalizer.py
-|   |-- objective_scorer.py
-|   |-- pareto_analyzer.py
-|   |-- candidate_ranker.py
-|   |-- recommendation_engine.py
-|   |-- optimization_report.py
-|   `-- configuration_selector.py
-|
-|-- verification/
-|   |-- simulator.py
-|   |-- rtl_verifier.py
-|   |-- post_implementation_verifier.py
-|   |-- implementation_validator.py
-|   |-- final_acceptance.py
-|   `-- verification_report.py
-|
-|-- tests/
-|   |-- RTL test designs
-|   |-- Functional testbenches
-|   `-- Automated validation scripts
-|
-|-- outputs/
-|   |-- implementation/
-|   |-- baseline/
-|   |-- exploration/
-|   `-- stage2/
-|
-|-- main.py
-|-- input_handler.py
-|-- error_handler.py
-|-- report_generator.py
-|-- requirements.txt
-|-- README.md
-`-- .gitignore
+### GUI
+
+```bat
+run_gui.bat "D:\Tools\oss-cad-suite"
 ```
 
-The directory structure lists the principal implemented modules. Generated outputs, Python cache files and local virtual environments are excluded from Git tracking.
+Alternatively set `OSS_CAD_SUITE_HOME` and run `run_gui.bat`. The server binds to `127.0.0.1:5000`; open <http://127.0.0.1:5000/>. Stop the server with Ctrl+C in the console. The launcher uses the project `.venv`, then `FPGA_PYTHON_EXE`, then `py -3.13`.
 
-## 11. Running the Platform
+### CLI
 
-Activate OSS CAD Suite and execute:
+Keep the terminal-based workflow available by activating the suite and invoking the existing entry point:
 
-```cmd
-python main.py
+```bat
+call "D:\Tools\oss-cad-suite\environment.bat"
+.venv\Scripts\python.exe main.py
 ```
 
-The platform guides the user through:
-
-1. RTL file selection.
-2. Top-module identification.
-3. Optional functional simulation.
-4. RTL structural analysis and generic synthesis.
-5. FPGA family and device selection.
-6. Performance and resource requirement configuration.
-7. RTL parameter and advanced configuration settings.
-8. Baseline FPGA implementation.
-9. Optional design space exploration.
-10. Candidate optimisation and recommendation.
-11. Selected configuration confirmation.
-12. Final verification and reimplementation.
-13. Consolidated report generation.
-
-Multiple RTL files can be supplied using comma-separated file paths.
-
-Example:
-
-```text
-tests/sv_alu.sv,tests/sv_top.sv
-```
-
-## 12. Testing and Validation Results
-
-### 12.1 RTL Design Coverage
+If no virtual environment was created, use `py -3.13 main.py` after installing requirements into the selected interpreter. The CLI guides the user through input selection, analysis, configuration, implementation, optional exploration and verification, then reports results. Multiple RTL files can be supplied using comma-separated paths when prompted, for example `tests/sv_alu.sv,tests/sv_top.sv`.
 
-The validation suite includes:
+## Input configuration
 
-- Combinational logic.
-- Sequential logic.
-- Counter designs.
-- Hierarchical designs.
-- Parameterised designs.
-- Multiple clock domains.
-- Pipelined arithmetic.
-- Multiplier and DSP-oriented designs.
-- BRAM-oriented memory designs.
-- Finite state machines.
-- Multi-file SystemVerilog designs.
-- Invalid RTL and intentionally failing testbenches.
+### CLI
 
-### 12.2 Automated Validation Scripts
+Provide Verilog/SystemVerilog RTL paths, choose the top module (or use supported detection), and configure the target family/device and implementation options when prompted. A testbench enables functional simulation. Physical constraints are optional; without them, the run is analysis-only for deployment purposes.
 
-| Script | Validation Scope |
-|---|---|
-| device_validation.py | FPGA device implementation |
-| device_metrics_validation.py | Cross-device metric consistency |
-| yosys_regression.py | Verilog and SystemVerilog processing |
-| configuration_validation.py | Configuration and constraint validation |
-| exploration_error_validation.py | Exploration, optimisation and error handling |
-| pipeline_validation.py | Syntax, reproducibility and artifact validation |
-| integrated_pipeline_validation.py | End-to-end execution, reporting and acceptance |
+### GUI
 
-### 12.3 Validation Summary
+The Workspace supports built-in samples and uploaded RTL. Upload all source files for a hierarchical design and specify the top module. A testbench is optional. Select an FPGA family/device, target frequency and optimisation objective. Optional settings include parameter overrides/ranges, resource limits and a family-appropriate constraint file. Advanced settings include supported mapping, placement and exploration options. The GUI validates configuration before submission and keeps input, logs and outputs isolated by run ID.
 
-| Validation Category | Reported Result |
-|---|---|
-| FPGA device configurations | 13/13 passed |
-| Device and toolchain validation groups | 9/9 passed |
-| Diverse RTL validation groups | 12/12 passed |
-| Yosys regression tests | 4/4 passed |
-| Configuration validation | 8/8 passed |
-| Exploration and optimisation validation | 7/7 passed |
-| Error handling and edge-case validation | 3/3 passed |
-| Automated pipeline validation | 5/5 passed |
-| Integrated pipeline validation | 5/5 passed |
+Use PCF constraints for iCE40 and LPF constraints for ECP5. Constraint presence alone does not authorize a bitstream: successful implementation, verification and deployment eligibility criteria must also be satisfied. Automatic FPGA programming is not provided.
 
-These results represent the development-time software validation of the current implementation.
+## Outputs and run organization
 
-The categories contain overlapping validation coverage and should not be interpreted as independent hardware certification tests.
+The CLI writes reports and implementation artifacts under `outputs/`. GUI runs are isolated under `outputs/gui_runs/<run_id>/`, with submitted inputs, configuration, logs, backend reports, visualizations and exports kept under that run. These directories are for traceability and isolation; they are not a security sandbox.
 
-### 12.4 Validation Reports
+Depending on enabled stages, outputs include:
 
-Generated validation reports include:
+- RTL and synthesized netlists, structural analysis, logs and simulation results/waveforms.
+- FPGA-specific mapped/routed netlists, configuration, timing/resource reports and candidate comparisons.
+- Verification, handover, deployment eligibility and consolidated final reports.
+- HTML/JSON reports, CSV metrics, ZIP packages, architecture SVGs, interactive Plotly visualizations and functional waveforms.
+- `.bit` or `.bin` files only when the existing authorization checks permit experimental generation.
 
-```text
-outputs/device_validation/cross_device_metrics_report.json
-outputs/yosys_regression_report.json
-outputs/configuration_validation_report.json
-outputs/exploration_error_validation_report.json
-outputs/pipeline_validation_report.json
-outputs/integrated_pipeline_validation_report.json
-```
+The GUI Results page displays available report data without inventing missing metrics. Downloads are limited to artifacts indexed for that run. Generated outputs are excluded from source control by `.gitignore` and are not part of a source release.
 
-Validation scripts can be executed individually using Python. Scripts performing actual synthesis and implementation require an activated OSS CAD Suite environment.
+## Validation evidence
 
-Some regression scripts depend on reports generated by preceding validation scripts.
+The current consolidated Stage 3.7 report records:
 
-Generated reports are preserved locally and are not included in the Git repository.
+| Validation | Result |
+|---|---:|
+| Stage 3.6 Batch 3 expected outcomes | 6/6 |
+| Workspace GUI regression | 14/14 |
+| GUI execution infrastructure | 15/15 |
+| CLI pipeline regression, both FPGA families | 5/5 |
+| Genuine constrained deployment integration | 4/4 |
+| Genuine eligible bitstream and safety regression | 10/10 |
+| Uploaded two-file constrained GUI integration | 2/2 |
+| Handover regression | 10/10 |
+| Native Chrome visual review | Workspace, Results, Downloads passed |
 
-## 13. Current Capabilities
+See [`outputs/stage37_validation_report.json`](outputs/stage37_validation_report.json) and `outputs/stage36_validation_summary.json`. The recorded evidence combines genuine toolchain execution with software regression tests; it is not a hardware certification. A first ECP5 `ecppack` attempt returned Windows code `3221226356`; the same-workspace retry and full bitstream suite passed. This intermittent failure remains a known toolchain risk.
 
-The completed Stage 1 and Stage 2 framework provides:
+## Release contents and repository organization
 
-- Automated RTL-to-FPGA implementation.
-- Structural hardware design analysis.
-- Device-independent and device-specific synthesis.
-- Multi-family FPGA implementation.
-- Timing and resource estimation.
-- Parameter-driven design space exploration.
-- Configurable performance-resource optimisation.
-- Explainable candidate recommendations.
-- Baseline retention when appropriate.
-- Selected configuration verification.
-- Implementation reproducibility evaluation.
-- Structured error handling.
-- Historical implementation preservation.
-- Traceable consolidated engineering reports.
+The active built-in sample library is `samples/` and is used by the GUI. The older `fpga_sample_rtl/` tree and top-level `fpga_sample_rtl.zip` overlap with those sample files; they are retained in the working repository pending an approved cleanup and marked `export-ignore` in `.gitattributes` so release archives can omit them. `project_structure.txt` is a generated inventory, not an application dependency, and is also omitted from source archives. Do not remove these assets without approval.
 
-The custom contribution of the platform is its orchestration, analysis, exploration, optimisation, verification and reporting framework built around existing open-source EDA engines.
+Keep the release source to application packages, `samples/`, `tests/`, templates/static files, entry points, `README.md`, `PROJECT_HANDOVER.md`, `requirements.txt`, `.gitignore` and setup/launch scripts. Exclude `.git/`, `outputs/`, Python caches, local virtual environments, logs, temporary files, local environment files and credentials. The existing `.gitignore` enforces these exclusions for Git; do not bundle user-generated outputs when preparing a manual archive.
 
-## 14. Technical Limitations
+## Limitations and safety
 
-### 14.1 FPGA Device Support
+- Only the 13 listed Lattice ECP5/iCE40 models are registered. Other vendors, boards and device variants are unsupported.
+- RTL support is bounded by Yosys and Icarus Verilog language and primitive support. Arbitrary RTL rewriting and architecture generation are not performed.
+- Functional simulation covers the supplied testbench and exercised cases; it does not establish formal equivalence or exhaustive correctness.
+- Software implementation timing/resource reports are estimates from tool output. They do not establish full timing signoff or physical device measurements.
+- No physical FPGA board programming, electrical compatibility assessment or hardware validation has been performed.
+- Runs without physical constraints are analysis-only and do not receive bitstreams. Constraint-based runs remain subject to deployment eligibility and authorization checks.
+- Generated bitstreams are experimental artifacts, not evidence of board readiness. `deployment_ready` and `automatic_deployment_allowed` remain false under the validated software-only scope. Automatic programming/deployment is outside this project.
+- `ecppack` showed one intermittent process crash during validation; retry passed. Investigate a repeated failure against its preserved tool log and input configuration.
+- Flask's built-in server is intended for local development. Do not expose it publicly without a separate security review.
+- Run directories provide output isolation and traceability, not a security sandbox. Execution state is process-local and does not promise recovery after a server restart.
 
-Current device support is restricted to the implemented Lattice ECP5 and iCE40 configurations.
+## License and release
 
-AMD Xilinx and Intel Altera FPGA families are not currently integrated.
-
-### 14.2 RTL Language Support
-
-Verilog and SystemVerilog support depends on the language constructs supported by the underlying synthesis and simulation tools.
-
-Complete support for every SystemVerilog language feature is not guaranteed.
-
-### 14.3 Optimisation Scope
-
-The platform evaluates supported implementation configurations and explicitly authorised RTL parameter variations.
-
-It does not currently perform unrestricted automatic RTL rewriting, architectural restructuring, pipeline insertion or formal equivalence checking.
-
-### 14.4 Functional Verification
-
-Functional verification depends on the supplied testbench and available simulation models.
-
-A passing simulation establishes correctness for the exercised test cases, not exhaustive functional correctness.
-
-Certain device-specific primitives may lack suitable simulation models, limiting post-synthesis and post-route verification.
-
-### 14.5 Timing Analysis
-
-Timing results are implementation-based estimates obtained from the FPGA toolchain.
-
-Full timing signoff and post-route timing simulation have not been established.
-
-Estimated performance should not be interpreted as measured physical hardware performance.
-
-### 14.6 Physical Constraints
-
-Designs implemented without physical constraint files are classified as analysis-only configurations.
-
-Such configurations are not automatically considered suitable for physical FPGA deployment.
-
-### 14.7 Physical Hardware Validation
-
-The current platform has been validated through software-based synthesis, implementation and simulation.
-
-Physical FPGA board testing, hardware measurements and hardware-level validation have not been performed.
-
-### 14.8 Bitstream Generation
-
-The required packing tools are available within the selected toolchain.
-
-Integrated bitstream generation and deployment-readiness evaluation are reserved for Stage 3.
-
-### 14.9 User Interface
-
-The current platform operates through a command-line interface.
-
-A graphical user interface and interactive visualisation framework are planned for Stage 3.
-
-## 15. Stage 3 Handover
-
-The consolidated Stage 2 report provides structured information for subsequent final-output generation.
-
-Handover information includes:
-
-- Selected configuration identity.
-- Final acceptance status.
-- Accepted configuration, when available.
-- Effective RTL parameter values.
-- Final implementation metrics.
-- Preserved implementation artifact references.
-- Baseline artifact references.
-- Functional verification status.
-- Analysis-only classification.
-- Timing signoff limitations.
-- Deployment readiness status.
-- Deployment blockers.
-
-The Stage 2 handover distinguishes between available, conditionally available and unavailable accepted-configuration handovers.
-
-Reporting information may remain available even when an accepted configuration is unavailable.
-
-Stage 2 does not automatically authorise bitstream generation or physical deployment.
-
-Stage 3 must reassess the configuration, physical constraints, verification evidence and deployment requirements before authorising final device-specific outputs.
-
-## 16. Stage 3 – Planned Development
-
-The final development stage is intended to include:
-
-- Stage 2 handover ingestion and validation.
-- Deployment-readiness reassessment.
-- Device-specific bitstream generation.
-- Bitstream generation eligibility checks.
-- Final artifact integrity validation.
-- Consolidated performance and resource visualisation.
-- Baseline-to-optimised configuration comparisons.
-- Hardware structure visualisation.
-- Simulation waveform visualisation.
-- Interactive graphical user interface.
-- Downloadable engineering reports.
-- Exportable implementation artifacts.
-- Final platform integration.
-- Automated regression and end-to-end validation.
-
-Physical FPGA programming will remain dependent on the selected board, application and user-specific deployment requirements.
-
-## 17. Development Approach
-
-The platform follows a modular and incremental development methodology.
-
-Each major component is developed and validated individually before integration into the complete workflow.
-
-The validation approach includes:
-
-- Component-level testing.
-- Regression testing.
-- Cross-device testing.
-- Error and edge-case testing.
-- Artifact integrity validation.
-- Reproducibility testing.
-- Integrated pipeline testing.
-
-Automated batch testing is preferred wherever practical to improve repeatability and reduce manual validation effort.
-
-## 18. Project Status
-
-Stage 1: Completed.
-
-Stage 2: Completed, including structured software validation.
-
-Stage 3: Planned.
-
-The project remains under active development.
+No project license has been declared in this repository. Do not assume permission to redistribute the project or bundled assets until licensing is reviewed. GitHub commit/push and publication of a final release require explicit approval.

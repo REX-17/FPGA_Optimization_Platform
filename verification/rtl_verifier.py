@@ -1,5 +1,6 @@
 
 import json
+import argparse
 import re
 import math
 import shutil
@@ -32,6 +33,10 @@ from implementation.configuration_recovery import (
     get_run_directory,
     load_latest_selection_report,
     validate_selection_report
+)
+
+from optimization.configuration_selector import (
+    validate_selection_provenance
 )
 
 
@@ -152,11 +157,32 @@ def validate_recovery_report(report):
         "Artifact validation"
     )
 
+    selection_method = validate_selection_provenance(selection)
+
     require_match(
-        report["user_confirmed"],
-        True,
-        "User confirmation"
+        report.get("selection_method", "MANUAL_CLI"),
+        selection_method,
+        "Selection method"
     )
+
+    require_match(
+        report.get("automatic_selection_authorized", False),
+        selection.get("automatic_selection_authorized", False),
+        "Automatic selection authorization"
+    )
+
+    if selection_method == "MANUAL_CLI":
+        require_match(
+            report["user_confirmed"],
+            True,
+            "User confirmation"
+        )
+    else:
+        require_match(
+            report["user_confirmed"],
+            False,
+            "Automatic selection provenance"
+        )
 
     require_match(
         report["selected_configuration"],
@@ -254,9 +280,13 @@ def recover_parameter_information(report):
     }
 
 
-def get_module_name(prompt):
+def get_module_name(prompt, supplied_name=None):
 
-    name = input(prompt).strip()
+    name = (
+        input(prompt).strip()
+        if supplied_name is None
+        else str(supplied_name).strip()
+    )
 
     if not re.fullmatch(
         r"[a-zA-Z_][a-zA-Z0-9_$]*",
@@ -270,12 +300,16 @@ def get_module_name(prompt):
     return name
 
 
-def get_dut_instance():
+def get_dut_instance(supplied_instance=None):
 
-    instance = input(
-        "\nEnter DUT instance path relative to "
-        "the testbench (e.g. dut): "
-    ).strip()
+    instance = (
+        input(
+            "\nEnter DUT instance path relative to "
+            "the testbench (e.g. dut): "
+        ).strip()
+        if supplied_instance is None
+        else str(supplied_instance).strip()
+    )
 
     if not re.fullmatch(
         r"[a-zA-Z_][a-zA-Z0-9_$]*"
@@ -563,7 +597,14 @@ def execute_rtl_simulation(
     }
 
 
-def verify_rtl(recovery_report=None):
+def verify_rtl(
+    recovery_report=None,
+    testbench_path=None,
+    testbench_top=None,
+    dut_instance=None,
+    functional_verification_enabled=True,
+    non_interactive=False
+):
 
     if recovery_report is None:
 
@@ -619,6 +660,10 @@ def verify_rtl(recovery_report=None):
         "rtl_integrity_status": "NOT_PERFORMED",
 
         "testbench": None,
+
+        "functional_verification_requested": (
+            functional_verification_enabled
+        ),
 
         "testbench_top": None,
 
@@ -680,6 +725,13 @@ def verify_rtl(recovery_report=None):
         parameters["effective_parameters"]
     )
 
+    if not functional_verification_enabled:
+        report["rtl_verification_status"] = "SKIPPED_DISABLED"
+        report["verification_skip_reason"] = (
+            "Functional verification was disabled by the GUI configuration."
+        )
+        return report
+
     configuration = recovery_report[
         "reimplementation_configuration"
     ]
@@ -694,7 +746,12 @@ def verify_rtl(recovery_report=None):
     print("\nSelected effective parameters:")
     print(parameters["effective_parameters"])
 
-    testbench = get_testbench()
+    if non_interactive and not testbench_path:
+        raise ValueError(
+            "GUI functional verification requires a testbench path."
+        )
+
+    testbench = get_testbench(testbench_path)
 
     if testbench is None:
 
@@ -702,11 +759,22 @@ def verify_rtl(recovery_report=None):
 
         return report
 
+    if non_interactive and not testbench_top:
+        raise ValueError(
+            "GUI functional verification requires a testbench top module."
+        )
+
     testbench_top = get_module_name(
-        "\nEnter testbench top module name: "
+        "\nEnter testbench top module name: ",
+        testbench_top
     )
 
-    dut_instance = get_dut_instance()
+    if non_interactive and not dut_instance:
+        raise ValueError(
+            "GUI functional verification requires a DUT instance path."
+        )
+
+    dut_instance = get_dut_instance(dut_instance)
 
     if testbench_top == configuration["design"]["top_module"]:
 
@@ -892,6 +960,14 @@ def save_rtl_verification_report(report):
 
 if __name__ == "__main__":
 
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--non-interactive", action="store_true")
+    parser.add_argument("--skip-functional-verification", action="store_true")
+    parser.add_argument("--testbench-path")
+    parser.add_argument("--testbench-top")
+    parser.add_argument("--dut-instance")
+    args = parser.parse_args()
+
     pointer_path = (
         EXPLORATION_DIR
         / "latest_rtl_verification.json"
@@ -901,7 +977,15 @@ if __name__ == "__main__":
 
         pointer_path.unlink(missing_ok=True)
 
-        verification_report = verify_rtl()
+        verification_report = verify_rtl(
+            testbench_path=args.testbench_path,
+            testbench_top=args.testbench_top,
+            dut_instance=args.dut_instance,
+            functional_verification_enabled=(
+                not args.skip_functional_verification
+            ),
+            non_interactive=args.non_interactive
+        )
 
         print_rtl_verification_report(
             verification_report

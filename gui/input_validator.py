@@ -803,12 +803,53 @@ def validate_execution_settings(
         "run_design_exploration"
     )
 
+    automatic_selection_authorized = execution.get(
+        "automatic_selection_authorized"
+    )
+
+    dut_instance = execution.get("dut_instance")
+
     require(
 
         type(verification) is bool
-        and type(exploration) is bool,
+        and type(exploration) is bool
+        and type(automatic_selection_authorized) is bool,
 
         "Invalid execution settings."
+
+    )
+
+    if verification:
+        require(
+            isinstance(dut_instance, str)
+            and re.fullmatch(
+                r"[A-Za-z_][A-Za-z0-9_$]*(?:\.[A-Za-z_][A-Za-z0-9_$]*)*",
+                dut_instance.strip()
+            ) is not None,
+            "A valid testbench DUT instance path is required."
+        )
+        dut_instance = dut_instance.strip()
+    else:
+        require(
+            dut_instance is None,
+            "DUT instance path is only valid when functional verification is enabled."
+        )
+
+    require(
+
+        not exploration or automatic_selection_authorized,
+
+        "Authorize automatic selection before enabling "
+        "design exploration in the GUI."
+
+    )
+
+    require(
+
+        exploration or not automatic_selection_authorized,
+
+        "Automatic selection authorization requires "
+        "design exploration."
 
     )
 
@@ -839,8 +880,13 @@ def validate_execution_settings(
         "run_functional_verification":
             verification,
 
+        "dut_instance": dut_instance,
+
         "run_design_exploration":
-            exploration
+            exploration,
+
+        "automatic_selection_authorized":
+            automatic_selection_authorized
 
     }
 

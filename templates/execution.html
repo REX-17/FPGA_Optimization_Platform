@@ -531,23 +531,21 @@ Run Progress | FPGA Optimization Platform
 
         </p>
 
-        <button type="button"
-                id="execution-view-results"
-                class="execution-navigation-button"
-                disabled>
+        <a href="{{ url_for('gui.run_results', run_id=run_id) }}"
+           id="execution-view-results"
+           class="execution-navigation-button">
 
             View Results
 
-        </button>
+        </a>
 
-        <button type="button"
-                id="execution-view-downloads"
-                class="execution-navigation-button"
-                disabled>
+        <a href="{{ url_for('gui.run_downloads', run_id=run_id) }}"
+           id="execution-view-downloads"
+           class="execution-navigation-button">
 
             View Downloads
 
-        </button>
+        </a>
 
     </section>
 

@@ -118,13 +118,17 @@ def execute_finalization(progress_callback):
         validate_generation_authorization
     )
 
+    from implementation.bitstream_generator import (
+        BitstreamGenerationNotAuthorized
+    )
+
     authorization_error = None
 
     try:
 
         validate_generation_authorization(deployment)
 
-    except Exception as error:
+    except BitstreamGenerationNotAuthorized as error:
 
         authorization_error = str(error)
 

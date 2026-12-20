@@ -1,5 +1,6 @@
 
 import json
+import argparse
 from pathlib import Path
 from datetime import datetime, timezone
 from copy import deepcopy
@@ -68,6 +69,15 @@ def validate_selection_source(report):
 
     handover = report["verification_handover"]
 
+    if handover.get("primary_selection") != report.get(
+        "primary_selection"
+    ):
+
+        raise ValueError(
+            "Primary selection differs between optimization "
+            "report and verification handover."
+        )
+
     for key in [
         "exploration_run_id",
         "baseline_snapshot_id"
@@ -98,6 +108,13 @@ def validate_selection_source(report):
         for option in options
     ]
 
+    if any(
+        not isinstance(candidate_id, str) or not candidate_id
+        for candidate_id in candidate_ids
+    ):
+
+        raise ValueError("Invalid verification candidate identity.")
+
     if len(candidate_ids) != len(set(candidate_ids)):
 
         raise ValueError(
@@ -105,6 +122,12 @@ def validate_selection_source(report):
         )
 
     for option in options:
+
+        if not isinstance(option.get("group_id"), str) or not option[
+            "group_id"
+        ]:
+
+            raise ValueError("Invalid verification comparison group.")
 
         if option.get("verification_status") != "PENDING":
 
@@ -134,6 +157,12 @@ def validate_selection_source(report):
                 "Verification handover is not ready."
             )
 
+    elif handover.get("handover_status") != "NO_VERIFICATION_CANDIDATES":
+
+        raise ValueError(
+            "Empty verification options have an inconsistent handover status."
+        )
+
     return True
 
 
@@ -144,6 +173,176 @@ def get_selection_options(report):
     return deepcopy(
         report["verification_handover"]["verification_options"]
     )
+
+
+def get_automatic_primary_option(report):
+
+    validate_selection_source(report)
+
+    selection = report.get("primary_selection")
+    handover = report.get("verification_handover")
+    options = handover["verification_options"]
+
+    if not isinstance(selection, dict):
+        raise ValueError("Primary selection record is malformed.")
+
+    status = selection.get("selection_status")
+
+    if status in {"USER_SELECTION_REQUIRED", "NO_SELECTION_AVAILABLE"}:
+        if any(selection.get(key) is not None for key in (
+            "selected_group_id",
+            "selected_candidate_id",
+            "selected_recommendation_type"
+        )):
+            raise ValueError(
+                "No-selection recommendation contains a candidate identity."
+            )
+
+        if selection.get("user_confirmation_required") is not (
+            status == "USER_SELECTION_REQUIRED"
+        ):
+            raise ValueError("No-selection recommendation flags are inconsistent.")
+
+        if selection.get("verification_required") is not (
+            status == "USER_SELECTION_REQUIRED"
+        ):
+            raise ValueError("No-selection verification flags are inconsistent.")
+
+        if status == "NO_SELECTION_AVAILABLE" and options:
+            raise ValueError(
+                "Recommendation reports no selection but supplies options."
+            )
+
+        if status == "USER_SELECTION_REQUIRED" and not options:
+            raise ValueError(
+                "Recommendation requires user selection but has no options."
+            )
+
+        return None
+
+    if status != "PROVISIONAL_SELECTION_AVAILABLE":
+        raise ValueError(f"Unsupported primary selection status: {status!r}")
+
+    candidate_id = selection.get("selected_candidate_id")
+    group_id = selection.get("selected_group_id")
+    recommendation_type = selection.get("selected_recommendation_type")
+
+    if not all(isinstance(value, str) and value for value in (
+        candidate_id, group_id, recommendation_type
+    )):
+        raise ValueError("Primary selection identity is incomplete.")
+
+    if selection.get("user_confirmation_required") is not True:
+        raise ValueError("Primary selection confirmation flag is inconsistent.")
+
+    if selection.get("verification_required") is not True:
+        raise ValueError("Primary selection verification is not required.")
+
+    groups = report.get("comparison_groups")
+    if not isinstance(groups, list):
+        raise ValueError("Recommendation comparison groups are malformed.")
+
+    matching_groups = [group for group in groups if group.get("group_id") == group_id]
+    if len(matching_groups) != 1:
+        raise ValueError("Primary comparison group is missing or duplicated.")
+
+    group_recommendation = matching_groups[0].get("primary_recommendation")
+    if not isinstance(group_recommendation, dict):
+        raise ValueError("Primary comparison group has no primary recommendation.")
+
+    if (
+        group_recommendation.get("candidate_id") != candidate_id
+        or group_recommendation.get("recommendation_type") != recommendation_type
+    ):
+        raise ValueError("Primary selection differs from its group recommendation.")
+
+    matching_options = [
+        option for option in options
+        if option.get("candidate_id") == candidate_id
+        and option.get("group_id") == group_id
+    ]
+    if len(matching_options) != 1:
+        raise ValueError(
+            "Primary candidate does not have exactly one matching verification option."
+        )
+
+    option = matching_options[0]
+    option_matches = {
+        "candidate_id": "candidate_id",
+        "recommendation_type": "recommendation_type",
+        "configuration_type": "configuration_type",
+        "effective_parameters": "effective_parameters",
+        "rtl_parameters_changed": "rtl_parameters_changed",
+        "expected_raw_metrics": "raw_metrics",
+        "verification_requirements": "verification_requirements"
+    }
+    for option_key, recommendation_key in option_matches.items():
+        if option.get(option_key) != group_recommendation.get(recommendation_key):
+            raise ValueError(
+                f"Primary option configuration mismatch: {option_key}"
+            )
+
+    return deepcopy(option)
+
+
+def validate_selection_provenance(selection_report):
+
+    method_present = "selection_method" in selection_report
+    authorization_present = (
+        "automatic_selection_authorized" in selection_report
+    )
+
+    if method_present != authorization_present:
+        raise ValueError("Selection provenance fields are incomplete.")
+
+    # Reports produced before this field was introduced remain valid
+    # when they follow the original manual confirmation contract.
+    if not method_present:
+        method = "MANUAL_CLI"
+        authorized = False
+    else:
+        method = selection_report["selection_method"]
+        authorized = selection_report[
+            "automatic_selection_authorized"
+        ]
+
+    if type(authorized) is not bool:
+        raise ValueError("Selection authorization is not boolean.")
+
+    status = selection_report.get("selection_status")
+    confirmed = selection_report.get("user_confirmed")
+
+    if method == "MANUAL_CLI":
+        if authorized is not False:
+            raise ValueError("Manual selection cannot carry automatic authorization.")
+
+        if status == "SELECTION_CONFIRMED" and confirmed is not True:
+            raise ValueError("Manual selection lacks candidate confirmation.")
+
+        if status != "SELECTION_CONFIRMED" and confirmed is not False:
+            raise ValueError("Unselected manual report has invalid confirmation.")
+
+        return method
+
+    if method == "AUTOMATIC_PRIMARY_RECOMMENDATION":
+        if authorized is not True:
+            raise ValueError("Automatic selection was not authorized.")
+
+        if confirmed is not False:
+            raise ValueError(
+                "Automatic rule authorization must not be recorded as "
+                "manual candidate confirmation."
+            )
+
+        if status not in {
+            "SELECTION_CONFIRMED",
+            "NO_AUTOMATIC_SELECTION_AVAILABLE"
+        }:
+            raise ValueError("Invalid automatic selection status.")
+
+        return method
+
+    raise ValueError(f"Unknown selection method: {method!r}")
 
 
 def print_selection_options(options, primary_selection):
@@ -299,7 +498,13 @@ def get_user_selection(options):
             print("Please enter y or n.")
 
 
-def select_configuration(optimization_report=None):
+def select_configuration(
+    optimization_report=None,
+    automatic_selection_authorized=False
+):
+
+    if type(automatic_selection_authorized) is not bool:
+        raise ValueError("Automatic selection authorization must be boolean.")
 
     if optimization_report is None:
 
@@ -315,10 +520,8 @@ def select_configuration(optimization_report=None):
         "primary_selection"
     ]
 
-    print_selection_options(
-        options,
-        primary_selection
-    )
+    if not automatic_selection_authorized:
+        print_selection_options(options, primary_selection)
 
     selection_report = {
 
@@ -368,6 +571,15 @@ def select_configuration(optimization_report=None):
 
         "selected_configuration": None,
 
+        "selection_method": (
+            "AUTOMATIC_PRIMARY_RECOMMENDATION"
+            if automatic_selection_authorized else "MANUAL_CLI"
+        ),
+
+        "automatic_selection_authorized": (
+            automatic_selection_authorized
+        ),
+
         "user_confirmed": False,
 
         "selection_status": "NOT_STARTED",
@@ -390,6 +602,28 @@ def select_configuration(optimization_report=None):
             "run_directory"
         ]
     }
+
+    if automatic_selection_authorized:
+
+        selected_option = get_automatic_primary_option(
+            optimization_report
+        )
+
+        if selected_option is None:
+
+            selection_report["selection_status"] = (
+                "NO_AUTOMATIC_SELECTION_AVAILABLE"
+            )
+
+            return selection_report
+
+        selection_report.update({
+            "selected_candidate_id": selected_option["candidate_id"],
+            "selected_configuration": selected_option,
+            "selection_status": "SELECTION_CONFIRMED"
+        })
+
+        return selection_report
 
     if not options:
 
@@ -451,6 +685,16 @@ def print_selection_report(report):
     print(
         f"User confirmation: "
         f"{report['user_confirmed']}"
+    )
+
+    print(
+        f"Selection method: "
+        f"{report.get('selection_method', 'LEGACY_MANUAL_CLI')}"
+    )
+
+    print(
+        "Automatic selection authorized: "
+        f"{report.get('automatic_selection_authorized', False)}"
     )
 
     print(
@@ -520,6 +764,14 @@ def save_selection_report(report):
 
         "selection_status": report[
             "selection_status"
+        ],
+
+        "selection_method": report[
+            "selection_method"
+        ],
+
+        "automatic_selection_authorized": report[
+            "automatic_selection_authorized"
         ]
     }
 
@@ -544,6 +796,14 @@ def save_selection_report(report):
 
 if __name__ == "__main__":
 
+    argument_parser = argparse.ArgumentParser()
+    argument_parser.add_argument(
+        "--automatic-selection-authorized",
+        action="store_true",
+        help="Select only the recommendation engine's primary option."
+    )
+    arguments = argument_parser.parse_args()
+
     pointer_path = (
         EXPLORATION_DIR
         / "latest_configuration_selection.json"
@@ -553,7 +813,11 @@ if __name__ == "__main__":
 
         pointer_path.unlink(missing_ok=True)
 
-        selection_report = select_configuration()
+        selection_report = select_configuration(
+            automatic_selection_authorized=(
+                arguments.automatic_selection_authorized
+            )
+        )
 
         print_selection_report(
             selection_report

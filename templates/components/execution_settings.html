@@ -47,6 +47,47 @@
 
     </label>
 
+
+    <label class="execution-option"
+           id="automatic-selection-option">
+
+        <input type="checkbox"
+               id="automatic-selection-authorized">
+
+        <div>
+
+            <strong>Automatically select the primary recommended configuration for verification</strong>
+
+            <p>
+                Authorizes candidate selection only. It does not authorize
+                final acceptance, bitstream generation or deployment.
+            </p>
+
+        </div>
+
+    </label>
+
+</div>
+
+
+<div class="form-group field-spacing"
+     id="dut-instance-setting"
+     hidden>
+
+    <label for="dut-instance-path">
+        Testbench DUT instance path
+    </label>
+
+    <input type="text"
+           id="dut-instance-path"
+           value="dut"
+           autocomplete="off"
+           spellcheck="false">
+
+    <span class="field-description">
+        Hierarchical instance path used to verify selected RTL parameters.
+    </span>
+
 </div>
 
 

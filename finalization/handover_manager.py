@@ -226,6 +226,24 @@ def extract_handover(stage2_report):
         stage2_report["final_verification_summary"]
     )
 
+    # Reports generated without an accepted final configuration can have an
+    # empty verification artifact collection even though the baseline RTL
+    # snapshot is preserved and independently referenced by Stage 2.
+    preserved_rtl = stage2_report.get(
+        "baseline_summary", {}
+    ).get("preserved_rtl_files")
+    for candidate in (handover, expected_handover):
+        references = candidate.get("artifact_references")
+        if (
+            isinstance(references, dict)
+            and not references.get("preserved_rtl_files")
+            and isinstance(preserved_rtl, list)
+            and preserved_rtl
+        ):
+            references["preserved_rtl_files"] = deepcopy(
+                preserved_rtl
+            )
+
     require_match(
         handover,
         expected_handover,
@@ -701,7 +719,16 @@ def validate_final_artifacts(
     classification
 ):
 
-    references = handover["artifact_references"]
+    references = deepcopy(
+        handover["artifact_references"]
+    )
+
+    if not references.get("preserved_rtl_files"):
+        preserved_rtl = stage2_report.get(
+            "baseline_summary", {}
+        ).get("preserved_rtl_files")
+        if isinstance(preserved_rtl, list) and preserved_rtl:
+            references["preserved_rtl_files"] = preserved_rtl
 
     accepted = classification[
         "accepted_configuration_available"
@@ -730,9 +757,31 @@ def validate_final_artifacts(
         stage2_report["baseline_snapshot_id"]
     )
 
-    run_id = validate_exploration_run_id(
-        stage2_report["exploration_run_id"]
+    raw_run_id = stage2_report.get(
+        "exploration_run_id"
     )
+
+    # Analysis-only exploration may legitimately have no run identifier.
+    # Require one when accepted final artifacts depend on an exploration run;
+    # otherwise preserve the snapshot-only validation path.
+    if accepted or any(
+        name in references
+        for name in REQUIRED_ARTIFACTS
+    ):
+
+        run_id = validate_exploration_run_id(
+            raw_run_id
+        )
+
+    elif raw_run_id is not None:
+
+        run_id = validate_exploration_run_id(
+            raw_run_id
+        )
+
+    else:
+
+        run_id = None
 
     snapshot_directory = (
         OUTPUT_DIR / "baseline" / snapshot_id
@@ -740,6 +789,8 @@ def validate_final_artifacts(
 
     run_directory = (
         OUTPUT_DIR / "exploration" / "runs" / run_id
+        if run_id is not None
+        else snapshot_directory
     )
 
     reimplementation_directory = (

@@ -32,6 +32,11 @@ from verification.final_acceptance import (
     determine_final_acceptance
 )
 
+from optimization.configuration_selector import (
+    get_automatic_primary_option,
+    validate_selection_provenance
+)
+
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
@@ -241,6 +246,10 @@ def validate_optimization_handover(selection):
         "Unique verification options"
     )
 
+    selection_method = validate_selection_provenance(
+        selection
+    )
+
     if selection["selection_status"] == (
         "SELECTION_CONFIRMED"
     ):
@@ -264,10 +273,49 @@ def validate_optimization_handover(selection):
             "Selected configuration content"
         )
 
+        if selection_method == "MANUAL_CLI":
+            require_match(
+                selection["user_confirmed"],
+                True,
+                "User confirmation"
+            )
+        else:
+            require_match(
+                selection["user_confirmed"],
+                False,
+                "Automatic selection provenance"
+            )
+
+            require_match(
+                selection["automatic_selection_authorized"],
+                True,
+                "Automatic selection authorization"
+            )
+
+            require_match(
+                selection["selected_configuration"],
+                get_automatic_primary_option(optimization),
+                "Authorized primary recommendation"
+            )
+
+    elif selection["selection_status"] == (
+        "NO_AUTOMATIC_SELECTION_AVAILABLE"
+    ):
+        if selection_method != "AUTOMATIC_PRIMARY_RECOMMENDATION":
+            raise ValueError(
+                "No automatic selection outcome has invalid provenance."
+            )
         require_match(
-            selection["user_confirmed"],
-            True,
-            "User confirmation"
+            selection["user_confirmed"], False,
+            "No-selection confirmation"
+        )
+        require_match(
+            selection["selected_candidate_id"], None,
+            "No-selection candidate identity"
+        )
+        require_match(
+            get_automatic_primary_option(optimization), None,
+            "No eligible primary recommendation"
         )
 
     return optimization
@@ -295,6 +343,22 @@ def validate_report_consistency(reports):
         raise ValueError(
             "Configuration selection report is missing."
         )
+
+    selection_method = validate_selection_provenance(
+        selection
+    )
+
+    require_match(
+        acceptance.get("selection_method", "MANUAL_CLI"),
+        selection_method,
+        "Final acceptance selection method"
+    )
+
+    require_match(
+        acceptance.get("automatic_selection_authorized", False),
+        selection.get("automatic_selection_authorized", False),
+        "Final acceptance selection authorization"
+    )
 
     run_directory = get_run_directory(
         acceptance
@@ -496,7 +560,9 @@ def extract_stage_summaries(reports):
             "selected_configuration",
             "primary_selection",
             "available_configuration_count",
-            "user_confirmed"
+            "user_confirmed",
+            "selection_method",
+            "automatic_selection_authorized"
         ]
     )
 
@@ -1295,6 +1361,8 @@ def generate_verification_report(reports=None):
                 acceptance,
                 [
                     "selection_status",
+                    "selection_method",
+                    "automatic_selection_authorized",
                     "configuration_recovery_status",
                     "rtl_verification_status",
                     "reimplementation_status",

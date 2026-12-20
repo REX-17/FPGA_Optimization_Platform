@@ -1,5 +1,6 @@
 import sys
 import json
+import re
 
 from copy import deepcopy
 
@@ -224,7 +225,11 @@ def build_payload(sample_id="binary_counter"):
 
             "run_functional_verification": True,
 
-            "run_design_exploration": True
+            "dut_instance": "dut",
+
+            "run_design_exploration": True,
+
+            "automatic_selection_authorized": True
 
         }
 
@@ -330,7 +335,11 @@ def test_workspace():
 
         "run-functional-verification",
 
+        "dut-instance-path",
+
         "run-design-exploration",
+
+        "automatic-selection-authorized",
 
         "validate-configuration",
 
@@ -349,6 +358,17 @@ def test_workspace():
             f"Missing or duplicate ID: {element_id}"
 
         )
+
+    authorization_input = re.search(
+        r'<input[^>]*id="automatic-selection-authorized"[^>]*>',
+        html
+    )
+
+    check(
+        authorization_input is not None
+        and "checked" not in authorization_input.group(0),
+        "Automatic selection authorization must default to unchecked."
+    )
 
     for script in [
 
@@ -708,6 +728,8 @@ def test_valid_upload():
         "run_functional_verification"
     ] = False
 
+    payload["execution"]["dut_instance"] = None
+
     validate(payload)
 
 
@@ -871,7 +893,47 @@ def test_execution():
     payload = build_payload()
 
     payload["execution"][
+        "automatic_selection_authorized"
+    ] = False
+
+    validate(payload, 400)
+
+    payload = build_payload()
+
+    payload["execution"][
+        "automatic_selection_authorized"
+    ] = "yes"
+
+    validate(payload, 400)
+
+    payload = build_payload()
+
+    del payload["execution"][
+        "automatic_selection_authorized"
+    ]
+
+    validate(payload, 400)
+
+    payload = build_payload()
+
+    payload["execution"][
         "run_design_exploration"
+    ] = False
+
+    payload["execution"][
+        "automatic_selection_authorized"
+    ] = True
+
+    validate(payload, 400)
+
+    payload = build_payload()
+
+    payload["execution"][
+        "run_design_exploration"
+    ] = False
+
+    payload["execution"][
+        "automatic_selection_authorized"
     ] = False
 
     payload["optional"]["rtl_parameters"][
@@ -892,6 +954,10 @@ def test_execution():
 
     payload["execution"][
         "run_design_exploration"
+    ] = False
+
+    payload["execution"][
+        "automatic_selection_authorized"
     ] = False
 
     validate(payload)
